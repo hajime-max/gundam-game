@@ -1,6 +1,7 @@
 (function(root){
  'use strict';
  const CELL=16, TILE_COLS=210, TILE_ROWS=262;
+ const EXPLORATION_SCALE=3;
  const ROOM_W=TILE_COLS*CELL, ROOM_H=TILE_ROWS*CELL, cols=TILE_COLS*2, rows=TILE_ROWS*2;
  const width=cols*CELL,height=rows*CELL;
  // The background team's open PNGs share centered 144px ports.
@@ -49,14 +50,14 @@
   }
   tiles.set(id,mask);
  }
- function walkable(shots){
+ function walkable(shots,gridCols=cols,gridRows=rows){
   const free=new Uint8Array(shots.length);
-  for(let y=2;y<rows-2;y++)for(let x=2;x<cols-2;x++){
-   const i=y*cols+x;
+  for(let y=2;y<gridRows-2;y++)for(let x=2;x<gridCols-2;x++){
+   const i=y*gridCols+x;
    if(!shots[i])continue;
    let open=true;
    for(let dy=-2;open&&dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-    if(!shots[i+dy*cols+dx]){open=false;break;}
+    if(!shots[i+dy*gridCols+dx]){open=false;break;}
    }
    if(open)free[i]=1;
   }
@@ -157,28 +158,117 @@
   }
   route.reverse();
   const start=point(first),goal=point(last);
-  return {nav:{cell:CELL,cols,width,height,start,goal,route,free,shots},rooms,connections,
-   signature:signatureOf(),supplies:placeSupplies(free,rooms,start,goal,route,random)};
+  const supplies=placeSupplies(free,rooms,start,goal,route,random);
+  const expandedCols=cols*EXPLORATION_SCALE;
+  const expandedRows=rows*EXPLORATION_SCALE;
+  const expandedShots=new Uint8Array(expandedCols*expandedRows);
+  const expandedRow=new Uint8Array(expandedCols);
+  for(let y=0;y<rows;y++){
+   for(let x=0;x<cols;x++){
+    expandedRow.fill(shots[y*cols+x],x*EXPLORATION_SCALE,(x+1)*EXPLORATION_SCALE);
+   }
+   for(let repeat=0;repeat<EXPLORATION_SCALE;repeat++){
+    expandedShots.set(expandedRow,(y*EXPLORATION_SCALE+repeat)*expandedCols);
+   }
+  }
+  const expandedFree=walkable(expandedShots,expandedCols,expandedRows);
+  const expandPoint=([x,y])=>[x*EXPLORATION_SCALE,y*EXPLORATION_SCALE];
+  return {
+   nav:{cell:CELL,cols:expandedCols,width:width*EXPLORATION_SCALE,
+    height:height*EXPLORATION_SCALE,start:expandPoint(start),goal:expandPoint(goal),
+    route:route.map(expandPoint),free:expandedFree,shots:expandedShots},
+   rooms:rooms.map(room=>({...room,x:room.x*EXPLORATION_SCALE,y:room.y*EXPLORATION_SCALE})),
+   connections,signature:signatureOf(),
+   supplies:supplies.map(supply=>({...supply,x:supply.x*EXPLORATION_SCALE,y:supply.y*EXPLORATION_SCALE}))
+  };
+ }
+ function createSideScroll(random=Math.random,previous=''){
+  const roomWidth=2400,roomHeight=768,columns=6,lanes=3;
+  const w=roomWidth*columns,h=roomHeight*lanes,nc=w/CELL,nr=h/CELL;
+  const shots=new Uint8Array(nc*nr),solids=[];
+  const shafts=[];
+  for(let x=1056;x<w-1400;x+=1600)shafts.push({x,w:512});
+  shafts.push({x:w-1440,w:1344});
+  const inShaft=x=>shafts.some(s=>x>=s.x&&x<s.x+s.w);
+  for(let y=0;y<nr;y++)for(let x=0;x<nc;x++){
+   const px=(x+.5)*CELL,py=(y+.5)*CELL,local=py%roomHeight;
+   shots[y*nc+x]=px>=48&&px<w-48&&py>=64&&py<h-64&&
+    (local>=64&&local<704||inShaft(px))?1:0;
+  }
+  // These slabs are the actual collision surfaces, matching the visible deck edges.
+  solids.push({x:0,y:0,w,h:64},{x:0,y:h-64,w,h:64});
+  for(let lane=0;lane<lanes-1;lane++){
+   let x=0;for(const shaft of shafts){if(shaft.x>x)solids.push({x,y:lane*roomHeight+704,w:shaft.x-x,h:128});x=shaft.x+shaft.w;}
+   if(x<w)solids.push({x,y:lane*roomHeight+704,w:w-x,h:128});
+  }
+  const free=walkable(shots,nc,nr),order=shuffle(definitions,random);
+  if(order.map(t=>t.id).join(',')===previous)order.push(order.shift());
+  const rooms=[];
+  for(let row=0;row<lanes;row++)for(let col=0;col<columns;col++)rooms.push({id:rooms.length,
+   x:col*roomWidth,y:row*roomHeight,theme:order[(col+row)%order.length]});
+  const containers=[],supplies=[];
+  for(let lane=0;lane<lanes;lane++)for(let col=0;col<columns;col++){
+   for(let i=0;i<3;i++){
+    const x=col*roomWidth+480+i*640,y=lane*roomHeight+664;
+    if(!inShaft(x))containers.push({x,y,floor:lane*roomHeight+704});
+    if(i===1)containers.push({x:x+160,y:lane*roomHeight+340,floor:lane*roomHeight+380,air:true});
+    supplies.push({x:x+150,y:lane*roomHeight+(i===1?340:640),value:lane===1?2:3});
+   }
+  }
+  for(const lane of [0,2])supplies.push({x:roomWidth*(lane===0?2:4)+880,y:lane*roomHeight+144,kind:'life'});
+  const start=[280,roomHeight+600],goal=[w-480,roomHeight+600],route=[];
+  for(let x=start[0];x<=goal[0];x+=CELL)route.push([x,start[1]]);
+  route.push(goal);
+  return {sideScroll:true,scrollSpeed:68,roomWidth,roomHeight,columns,lanes,solids,shafts,containers,
+   nav:{cell:CELL,cols:nc,width:w,height:h,start,goal,route,free,shots},rooms,
+   connections:[],signature:order.map(t=>t.id).join(','),supplies};
+ }
+ function drawSideScroll(ctx,map,camera,W,H,art){
+  ctx.fillStyle='#102333';ctx.fillRect(0,0,W,H);
+  for(const room of map.rooms){
+   const x=room.x-camera.x,y=room.y-camera.y;
+   if(x>W||x+map.roomWidth<0||y>H||y+map.roomHeight<0)continue;
+   const im=art?.[room.theme.id];
+   if(im){ctx.save();ctx.globalAlpha=.48;ctx.drawImage(im,x,y,map.roomWidth,map.roomHeight);ctx.restore();}
+   ctx.fillStyle='#0a192b70';ctx.fillRect(x,y,map.roomWidth,map.roomHeight);
+   // Narrow ribs and maintenance lights keep the large distant wall readable.
+   for(let local=0;local<map.roomWidth;local+=400){
+    ctx.fillStyle='#9cb8c41d';ctx.fillRect(x+local,y,9,map.roomHeight);
+    ctx.fillStyle='#a3d7de70';ctx.fillRect(x+local+42,y+120,140,5);
+   }
+  }
+  for(const slab of map.solids){
+   const x=slab.x-camera.x,y=slab.y-camera.y;
+   if(x>W||x+slab.w<0||y>H||y+slab.h<0)continue;
+   ctx.fillStyle='#0b121c';ctx.fillRect(x,y,slab.w,slab.h);
+   ctx.fillStyle='#334956';ctx.fillRect(x,y+8,slab.w,slab.h-16);
+   ctx.fillStyle='#9db3b9';ctx.fillRect(x,y,slab.w,4);ctx.fillRect(x,y+slab.h-4,slab.w,4);
+   ctx.fillStyle='#e7b95f';
+   for(let bx=Math.max(0,Math.floor(camera.x/160)*160);bx<camera.x+W;bx+=160){if(bx<slab.x||bx+30>slab.x+slab.w)continue;ctx.fillRect(bx-camera.x,y+9,30,5);}
+  }
  }
  function draw(ctx,map,camera,W,H,art){
+  if(map.sideScroll)return drawSideScroll(ctx,map,camera,W,H,art);
+  const roomWidth=ROOM_W*EXPLORATION_SCALE,roomHeight=ROOM_H*EXPLORATION_SCALE;
   ctx.fillStyle='#111c29';ctx.fillRect(0,0,W,H);
   for(const room of map.rooms){
    const x=room.x-camera.x,y=room.y-camera.y;
-   if(x>W||x+ROOM_W<0||y>H||y+ROOM_H<0)continue;
+   if(x>W||x+roomWidth<0||y>H||y+roomHeight<0)continue;
    const image=art?.[room.theme.id];
-   if(image)ctx.drawImage(image,x,y,ROOM_W,ROOM_H);
+   if(image)ctx.drawImage(image,x,y,roomWidth,roomHeight);
   }
   // Close only the mouths that face outside the 2×2 block.
-  const horizontal=ROOM_W*144/1122,vertical=ROOM_H*144/1402;
+  const horizontal=roomWidth*144/1122,vertical=roomHeight*144/1402;
   ctx.fillStyle='#263746';
-  for(const y of [ROOM_H/2,ROOM_H*1.5]){
+  for(const y of [roomHeight/2,roomHeight*1.5]){
    ctx.fillRect(-camera.x,y-vertical/2-camera.y,48,vertical);
-   ctx.fillRect(width-48-camera.x,y-vertical/2-camera.y,48,vertical);
+   ctx.fillRect(map.nav.width-48-camera.x,y-vertical/2-camera.y,48,vertical);
   }
-  for(const x of [ROOM_W/2,ROOM_W*1.5]){
+  for(const x of [roomWidth/2,roomWidth*1.5]){
    ctx.fillRect(x-horizontal/2-camera.x,-camera.y,horizontal,48);
-   ctx.fillRect(x-horizontal/2-camera.x,height-48-camera.y,horizontal,48);
+   ctx.fillRect(x-horizontal/2-camera.x,map.nav.height-48-camera.y,horizontal,48);
   }
  }
- root.Luna2Maze={create,draw,prepareTile,tileIds,tileCols:TILE_COLS,tileRows:TILE_ROWS,roomWidth:ROOM_W,roomHeight:ROOM_H};
+ root.Luna2Maze={create,createSideScroll,draw,prepareTile,tileIds,tileCols:TILE_COLS,tileRows:TILE_ROWS,
+  roomWidth:ROOM_W*EXPLORATION_SCALE,roomHeight:ROOM_H*EXPLORATION_SCALE};
 })(typeof window==='undefined'?module.exports:window);

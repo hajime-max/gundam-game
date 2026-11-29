@@ -1,14 +1,26 @@
 /* S4.3: illustrated harbor entry/interior, registered soldier frames and Magellan blockade. */
 'use strict';
+window.StageFourGeneratedArt=window.StageFourGeneratedArt||{};
+window.StageFourGeneratedArt.whiteBaseMainGunFiring={uri:'assets/white-base-deck-pink-beam-firing-v3.png',sx:0,sy:0,sw:2172,sh:724};
+window.StageFourGeneratedArt.duelCharThrow0={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:190,sy:50,sw:310,sh:300,bodyX:365,bodyBottom:330,bodyHeight:255};
+window.StageFourGeneratedArt.duelCharThrow1={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:702,sy:50,sw:310,sh:300,bodyX:877,bodyBottom:330,bodyHeight:255};
+window.StageFourGeneratedArt.duelCharThrow2={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:190,sy:434,sw:310,sh:300,bodyX:365,bodyBottom:714,bodyHeight:255};
+window.StageFourGeneratedArt.duelCharThrow3={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:702,sy:434,sw:310,sh:300,bodyX:877,bodyBottom:714,bodyHeight:255};
+window.StageFourGeneratedArt.duelCharThrow4={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:190,sy:818,sw:310,sh:300,bodyX:365,bodyBottom:1098,bodyHeight:255};
+window.StageFourGeneratedArt.duelCharThrow5={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:702,sy:818,sw:310,sh:300,bodyX:877,bodyBottom:1098,bodyHeight:255};
+window.StageFourGeneratedArt.duelCharThrow6={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:190,sy:1202,sw:310,sh:300,bodyX:365,bodyBottom:1482,bodyHeight:255};
+window.StageFourGeneratedArt.duelCharThrow7={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:702,sy:1202,sw:310,sh:300,bodyX:877,bodyBottom:1482,bodyHeight:255};
+window.StageFourGeneratedArt.duelThrownHawk={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:38,sy:893,sw:124,sh:165};
 window.createStageFour=function(api){
  const {W,H,ctx,images,sprite}=api;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  let clock=0,mineWave=0,rockWave=0,zakuWave=0,started=false,phase=0,escape=0,finished=false;
  const BOSS_SECONDS=75,HULL_HP=64,HULL_DAMAGE_RATE=6;
  const MAGELLAN_WIDTH=470*1.17;
- const BLOCKADE_X=885,BLOCKADE_ANGLE=-1.06,CHAR_DIALOGUE_AT=2.3,CHAR_DIALOGUE_LENGTH=39;
+ let BLOCKADE_X=885,blockadePan=0,blockadePanAge=0;
+ const BLOCKADE_ANGLE=-1.06,CHAR_DIALOGUE_AT=2.3,CHAR_DIALOGUE_LENGTH=39;
  const DEMOLITION_AUDIO_AT=5,DEMOLITION_START=5.15,REACTION_AT=8.45,BOAT_LAUNCH=11.3;
- const MAGELLAN_FADE=.28,MAIN_GUN_AT=35.44,MAIN_GUN_TRAVEL=.24;
+ const MAGELLAN_FADE=1.5,MAIN_GUN_AT=36.5,MAIN_GUN_TRAVEL=.24;
  const MAIN_GUN_IMPACT_AT=MAIN_GUN_AT+MAIN_GUN_TRAVEL;
  const demolitionCharges=[
   {offset:-165,side:-1,place:2.4,blast:DEMOLITION_START,char:true},
@@ -16,7 +28,7 @@ window.createStageFour=function(api){
   {offset:65,side:-1,place:3.25,blast:DEMOLITION_START+.63},
   {offset:155,side:1,place:3.65,blast:DEMOLITION_START+.95}
  ];
- let blockadeIntro=null,magellanFinisher=null;
+ let blockadeIntro=null,magellanFinisher=null,departureShipX=270;
  let hullParts=[],shipBoss=null,bossAge=0,remaining=BOSS_SECONDS,damageBudget=4,failed=false,bossZakuWave=0,bossSoldierWave=0;
  let notice='',noticeUntil=0,soldierWave=0,platformPatrolWave=0;
  let suitIntroduced=false,hawkIntroduced=false,hawk=null,entryCleared=false;
@@ -64,7 +76,7 @@ window.createStageFour=function(api){
  }ctx.restore();}
  // Harbor step 1: world-space surfaces shared by drawing, actors and projectiles.
  const floorY=()=>api.floor?.()||H;
- const offset=()=>api.scroll?.()??Math.min(90,clock)*110;
+ const offset=()=>(api.scroll?.()??Math.min(90,clock)*110)+blockadePan;
  const platforms=[{wx:4800,y:278,w:250,h:76},{wx:7000,y:355,w:260,h:76},{wx:9100,y:270,w:250,h:76}];
  const TILE=1280,TILE_DRAW=1400;
  function sampleContour(name,u,side){const a=artLayout.terrain[name]?.[side];if(!a)return side==='top'?0:1;const p=clamp(u,0,1)*(a.length-1),i=Math.floor(p);return a[i]+(a[Math.min(i+1,a.length-1)]-a[i])*(p-i);}
@@ -86,13 +98,13 @@ window.createStageFour=function(api){
  }
  function updateSoldier(e,dt){placeSoldier(e);const cycle=Math.floor(e.age/6.4),wave=e.age%6.4;
   if(entryQuiet()||hawkBusy()||wave<2.7||wave>=4.7||e.x<=35||e.x>=W-30)return true;
- if(e.shotCycle!==cycle){e.shotCycle=cycle;e.burstLeft=started?5:3;e.burstClock=0;}
+ if(e.shotCycle!==cycle){e.shotCycle=cycle;e.burstLeft=started?6:3;e.burstClock=0;}
   e.burstClock-=dt;
   if(e.burstLeft>0&&e.burstClock<=0){
    const a=Math.atan2(api.player().y-e.gunY,api.player().x-e.gunX);
    api.addBullet({x:e.gunX,y:e.gunY,vx:Math.cos(a)*185,vy:Math.sin(a)*185,
     angle:a,r:5,type:'missile',gattleHoming:true,age:0,trail:[]});
-   e.burstLeft--;e.burstClock=started?.25:.32;
+   e.burstLeft--;e.burstClock=started?.23:.32;
   }
   return true;
  }
@@ -119,11 +131,11 @@ window.createStageFour=function(api){
   if(block||s.kind!=='bazooka'&&(s.y<=top||s.y>=bottom)){if(s.kind==='cannon')api.detonate(s);else s.life=0;return true;}return false;
  }
  function say(s,d=4){notice=s;noticeUntil=clock+d;}
- function reset(){blockadeIntro=magellanFinisher=null;clock=mineWave=rockWave=zakuWave=phase=escape=soldierWave=platformPatrolWave=bossAge=bossZakuWave=bossSoldierWave=0;started=finished=failed=suitIntroduced=hawkIntroduced=false;hawk=shipBoss=null;entryCleared=false;hullParts=[];remaining=BOSS_SECONDS;damageBudget=4;notice='';noticeUntil=0;}
+ function reset(){departureShipX=270;BLOCKADE_X=885;blockadePan=blockadePanAge=0;blockadeIntro=magellanFinisher=null;clock=mineWave=rockWave=zakuWave=phase=escape=soldierWave=platformPatrolWave=bossAge=bossZakuWave=bossSoldierWave=0;started=finished=failed=suitIntroduced=hawkIntroduced=false;hawk=shipBoss=null;entryCleared=false;hullParts=[];remaining=BOSS_SECONDS;damageBudget=4;notice='';noticeUntil=0;}
  function entity(kind,x,y,hp,size,extra={}){const e={type:'zaku',stage4Kind:kind,x,y,hp,max:hp,size,age:0,shot:2,base:y,phase:0,noReward:started,...extra};api.add(e);return e;}
  function mine(x,y,extra={}){return entity('mine',x,y,3,42,{vx:-82,armed:0,burst:false,...extra});}
  function rock(x,y,extra={}){return entity('debris',x,y,8,60,{vx:-100,vy:0,radius:32,warning:1.3,seed:rockWave%6,...extra});}
- function zaku(x,y,extra={}){return entity('zaku',x,y,4,65,{vx:-112,shot:2.5,...extra});}
+ function zaku(x,y,extra={}){return entity('zaku',x,y,extra.blockadeAttack?9:4,65,{vx:-112,shot:2.5,...extra});}
  function zakuFormation(x,y,extra={}){
   for(const wing of [0,-1,1]){
    zaku(x+Math.abs(wing)*76,y+wing*62,{...extra,red:!!extra.red&&wing===0});
@@ -151,7 +163,7 @@ window.createStageFour=function(api){
  function updateBlockadeIntro(dt){
   if(blockadeIntro.fadeRemaining>0){
    blockadeIntro.fadeRemaining-=dt;
-   if(blockadeIntro.fadeRemaining<=0)blockadeIntro.awaitingSortieVoice=!!api.playMagellanSortieVoice();
+   if(blockadeIntro.fadeRemaining<=0){if(api.magellanBgmSilent&&!api.magellanBgmSilent()){blockadeIntro.fadeRemaining=.001;return;}blockadeIntro.awaitingSortieVoice=!!api.playMagellanSortieVoice();}
    return;
   }
   if(blockadeIntro.awaitingSortieVoice){
@@ -209,7 +221,7 @@ window.createStageFour=function(api){
   shipBoss={kind:'magellanBlockade',x:BLOCKADE_X,y:floorY()/2,hp:HULL_HP*3,max:HULL_HP*3,turrets:[],guards:[],units:hullParts};api.setBoss(shipBoss);say('総員退艦確認済み — マゼラン全船体を破壊して脱出！',6);
  }
  function finishMagellan(){
-  phase=3;escape=0;magellanFinisher=null;api.score(2000);api.material(BLOCKADE_X,330,3,3);
+  departureShipX=whiteBaseGunPose()?.x??270;phase=3;escape=0;magellanFinisher=null;api.score(2000);api.material(BLOCKADE_X,330,3,3);
   say('マゼラン粉砕 — ホワイトベース脱出！',8);
  }
  function updateMagellanFinisher(dt){
@@ -235,6 +247,8 @@ window.createStageFour=function(api){
   }else finishMagellan();
  }
  function updateBlockade(dt){bossAge+=dt;
+  if(blockadePanAge<3){const before=blockadePan;blockadePanAge=Math.min(3,blockadePanAge+dt);const t=blockadePanAge/3;blockadePan=230*t*t*(3-2*t);const dx=blockadePan-before;BLOCKADE_X=885-blockadePan;shipBoss.x=BLOCKADE_X;if(api.shiftHuman)api.shiftHuman(dx,0);else for(const part of hullParts)part.x-=dx;return;}
+
   if(phase===3){escape+=dt;if(escape>=8){finished=true;api.complete();}return;}
   if(magellanFinisher){updateMagellanFinisher(dt);return;}
   if(shipBoss.hp<=0){
@@ -245,16 +259,16 @@ window.createStageFour=function(api){
   }
   remaining=Math.max(0,remaining-dt);if(remaining===0){failed=finished=true;say('時間切れ — 脱出失敗',8);api.fail?.('制限時間切れ。第4面に再出撃して脱出路を開こう。');return;}
   damageBudget=Math.min(4,damageBudget+HULL_DAMAGE_RATE*dt);for(const p of hullParts)p.flash=Math.max(0,p.flash-dt);
-  if(bossAge>=1+bossZakuWave*6.5){
+  if(bossAge>=1+bossZakuWave*5.2){
    const activeZaku=api.enemies().filter(e=>e.blockadeAttack&&e.hp>0&&e.x>0).length;
-   if(activeZaku<=2){
+   if(activeZaku<=4){
     const lane=[220,440,330][bossZakuWave%3],wing=bossZakuWave%2?1:-1;
     zaku(W+45,lane,{vx:-120,shot:.25,blockadeAttack:true});
     zaku(W+121,lane+wing*62,{vx:-120,shot:.25,blockadeAttack:true});
    }
    bossZakuWave++;
   }
-  if(bossAge>=1.5+bossSoldierWave*7){const e=spawnSoldier(100+bossSoldierWave);e.route=null;e.routeOrigin=offset()+[800,1030,910][bossSoldierWave%3];e.top=bossSoldierWave%2===1;e.red=bossSoldierWave<2;e.bossCapsule=e.red;placeSoldier(e);bossSoldierWave++;}
+  if(bossAge>=1.5+bossSoldierWave*5.6){const e=spawnSoldier(100+bossSoldierWave);e.route=null;e.routeOrigin=offset()+[800,1030,910][bossSoldierWave%3];e.top=bossSoldierWave%2===1;e.red=bossSoldierWave<2;e.bossCapsule=e.red;placeSoldier(e);bossSoldierWave++;}
  }
  function update(t,dt){clock=t;
   if(finished)return;
@@ -275,6 +289,27 @@ window.createStageFour=function(api){
   }
   updateBlockade(dt);
  }
+ function moveBlockadeZaku(e,dt){
+  if(e.x>W-80){e.x-=180*dt;return;}
+  e.battleTurn=(e.battleTurn||0)-dt;
+  if(e.battleTurn<=0){const p=api.player();e.battleTurn=.8+Math.random()*.8;e.battleHold=Math.random()<.28;
+   e.battleGoal={x:clamp(p.x+130+Math.random()*300,120,W-90),y:clamp(p.y+(Math.random()-.5)*270,130,H-130)};}
+  if(!e.battleHold){const dx=e.battleGoal.x-e.x,dy=e.battleGoal.y-e.y,d=Math.hypot(dx,dy)||1,t=Math.min(1,205*dt/d);e.x+=dx*t;e.y+=dy*t;}
+  e.y=clamp(e.y,boundary(offset()+e.x,true)+34,boundary(offset()+e.x,false)-34);
+ }
+ function moveRoadZaku(e,dt){
+  if(e.x>W-65||clock>=82){e.x-=(clock>=82?220:200)*dt;constrain(e,34);return;}
+  e.roadTimer=(e.roadTimer||0)-dt;
+  if(e.roadTimer<=0){
+   const previous=e.roadMode;let next=Math.floor(Math.random()*3);if(next===previous)next=(next+1)%3;e.roadMode=next;
+   const p=api.player();e.roadTimer=next===2?.55+Math.random()*.35:1+Math.random()*.8;
+   e.roadGoal={x:clamp(p.x+100+Math.random()*280,85,W-80),y:clamp(p.y+(next===1?(e.y<p.y?150:-150):(Math.random()-.5)*180),110,H-130)};
+   e.roadSpeed=155+Math.random()*75;if(next===2)e.shot=Math.min(e.shot,.12);
+  }
+  if(e.roadMode===2)return;
+  const dx=e.roadGoal.x-e.x,dy=e.roadGoal.y-e.y,d=Math.hypot(dx,dy)||1,step=Math.min(d,e.roadSpeed*dt),n=Math.max(1,Math.ceil(step/8));
+  for(let i=0;i<n;i++){e.x+=dx/d*step/n;e.y+=dy/d*step/n;constrain(e,34);}
+ }
  function updateEnemy(e,dt){if(!e.stage4Kind)return false;e.age+=dt;
   if(e.stage4Kind==='charSuit')return updateSuit(e,dt);
   if(e.stage4Kind==='charHawk')return updateHawk(e,dt);
@@ -287,13 +322,13 @@ window.createStageFour=function(api){
   }else if(e.stage4Kind==='debris'){
    if(e.warning>0){e.warning-=dt;}else{e.x+=e.vx*dt;e.y=clamp(e.y+e.vy*dt,100,H-100);if(Math.hypot(api.player().x-e.x,api.player().y-e.y)<e.radius+24)api.hit(20,1);}
   }else{
-   e.x+=e.vx*dt;e.y=e.base+Math.sin(e.age*1.5)*36;e.shot-=dt;
+   if(e.blockadeAttack)moveBlockadeZaku(e,dt);else moveRoadZaku(e,dt);e.shot-=dt;
    if(e.shot<=0&&e.x<W-40&&e.x>90){
     if(e.blockadeAttack){
      e.burstLeft=(e.burstLeft||3)-1;
      e.shot=e.burstLeft>0?.19:1.85;
      api.fire(e.x-22,e.y,245,2);
-    }else if(!entryQuiet()&&!hawkBusy()){e.shot=5.5;api.fire(e.x-22,e.y,150);}
+    }else if(!entryQuiet()&&!hawkBusy()&&e.roadMode===2){e.shot=2.4+Math.random()*.8;api.fire(e.x-22,e.y,150);}
    }
    if(Math.hypot(api.player().x-e.x,api.player().y-e.y)<44&&!api.meleeSafe(e))api.hit();
   }return true;
@@ -339,6 +374,12 @@ window.createStageFour=function(api){
    (frame.sx-whole.sx)*scale-MAGELLAN_WIDTH/2,-whole.sh*scale/2,
    frame.sw*scale,frame.sh*scale);
  }
+ function whiteBaseGunPose(){
+  if(phase===3)return {x:departureShipX+escape*150,y:floorY()/2+22,w:350};
+  if(!magellanFinisher||magellanFinisher.phase==='fade')return null;
+  const scene=magellanFinisher,x=scene.phase==='order'?clamp(-180+scene.age*70,-180,270):scene.phase==='fire'?270+Math.max(0,scene.age-MAIN_GUN_IMPACT_AT)*150:270;
+  return {x,y:floorY()/2+22,w:350};
+ }
  function drawBlockade(){
   const whole=images.magellanNormal;
   const finale=magellanFinisher;
@@ -348,20 +389,22 @@ window.createStageFour=function(api){
    drawMagellanFrame(whole,whole);
    ctx.restore();
   }
-  if(!finale)return;
-  const shipX=clamp(finale.phase==='order'?-180+finale.age*70:270,-180,270);
+  if(!finale||finale.phase==='fade')return;
+  const shipX=whiteBaseGunPose().x;
   const gunY=floorY()/2;
-  sprite('whiteBase',shipX,gunY+22,350);
   const blastAge=finale.phase==='fire'?finale.age-MAIN_GUN_AT:-1;
+  const firing=blastAge>=0&&blastAge<MAIN_GUN_TRAVEL+.24,art=images.whiteBaseMainGunFiring;
+  if(firing&&art){const scale=350/2093;ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(art.im,0,0,2172,724,shipX-350/2-41*scale,gunY+22-644*scale/2-22*scale,2172*scale,724*scale);ctx.restore();}
+  else sprite('whiteBase',shipX,gunY+22,350);
   if(blastAge>=0&&blastAge<MAIN_GUN_TRAVEL+.24){
-   const muzzleX=shipX+130;
+   const muzzleX=shipX+51;
    const progress=clamp(blastAge/MAIN_GUN_TRAVEL,0,1);
    const headX=muzzleX+(BLOCKADE_X-muzzleX)*progress;
-   const tailX=Math.max(muzzleX,headX-190);
+   const tailX=art?shipX+180:Math.max(muzzleX,headX-190);
+   if(headX<=tailX)return;
    ctx.save();ctx.globalAlpha=1-clamp((blastAge-MAIN_GUN_TRAVEL)/.24,0,1);
-   ctx.shadowColor='#ff974d';ctx.shadowBlur=28;
-   line(tailX,gunY,headX,gunY,'#ffb15e',30);
-   line(tailX,gunY,headX,gunY,'#fff4c5',10);
+   ctx.shadowColor='#ff31f5';ctx.shadowBlur=16;
+   for(const y of [gunY+12,gunY+17]){line(tailX,y,headX,y,'#f53fff',7);line(tailX,y,headX,y,'#fff6ff',2);}
    ctx.restore();
   }
  }
@@ -425,7 +468,7 @@ window.createStageFour=function(api){
   api.drawDockBackground?.(ctx,clock);drawHarbor();
   if(blockadeIntro)drawBlockadeIntro();
   if(started){drawBlockade();if(phase<3){text('退艦済みマゼランが出口を封鎖',995,94,14,'#bdd6de','center');text(magellanFinisher?'ホワイトベース主砲射撃':'マゼランにダメージを与えろ',995,114,12,'#a9becb','center');}
-   else{const x=-220+Math.max(0,escape-2)*270;sprite('whiteBase',x,340,350);text('マゼラン全破壊 — ホワイトベース脱出',W/2,165,24,'#a3f4e1','center');}}
+   else{const ship=whiteBaseGunPose();sprite('whiteBase',ship.x,ship.y,ship.w);text('マゼラン全破壊 — ホワイトベース脱出',W/2,165,24,'#a3f4e1','center');}}
   text('LUNA II / '+({approach:'APPROACH',entrance:'DOCK ENTRY',crossing:'ENTERING ROCK DOCK',interior:'INTERIOR DOCK',exit:'EXIT TO SPACE'}[scene()]),38,113,13,'#6e9eb6');
   // All decoration is drawn before enemies and bullets, never over their warning/attack layer.
   if(clock<noticeUntil){const noticeY=Math.min(H-110,floorY()-175);ctx.fillStyle='#071b2eea';ctx.fillRect(180,noticeY-27,W-360,42);text(notice,W/2,noticeY,18,'#d7f6ff','center');}ctx.restore();}
@@ -437,8 +480,8 @@ window.createStageFour=function(api){
   else if(e.stage4Kind==='debris'){if(e.warning>0){ctx.setLineDash([10,12]);line(400,e.y,W,e.y,'#ffca6d88',2);text('崩落 →',1000,e.y-18,16,'#ffcf7f');}else{ctx.translate(e.x,e.y);ctx.rotate(e.age*.32);sprite('asteroidArt'+(e.seed%6),0,0,72);}}
   ctx.restore();return true;}
  function drawBoss(){if(!started||phase>=3||magellanFinisher)return;ctx.save();ctx.fillStyle='#071b2ef2';ctx.fillRect(270,18,660,60);text('マゼラン船体破壊  /  残り '+Math.ceil(remaining)+'秒',W/2,43,21,remaining<=15?'#ff8f79':'#f7dc9e','center');ctx.fillStyle='#334b5d';ctx.fillRect(410,58,380,8);ctx.fillStyle='#ffba84';ctx.fillRect(410,58,380*Math.max(0,shipBoss.hp)/shipBoss.max,8);ctx.restore();}
- function snapshot(){return {version:"S4.3",scene:scene(),blockadeIntro:blockadeIntro?{age:blockadeIntro.age,...blockadeIntroPose(blockadeIntro.age),boat:blockadeIntro.age>=BOAT_LAUNCH?evacuationBoat(blockadeIntro.age):null}:null,entryQuiet:entryQuiet(),entryCleared,wallAmount:wallAmount(),started,phase,escape,finished,failed,bossAge,remaining,bossSeconds:BOSS_SECONDS,totalHullHP:HULL_HP*3,damageBudget,bossZakuWave,bossSoldierWave,soldierWave,suitIntroduced,hawkIntroduced,hawk:hawk?{x:hawk.x,y:hawk.y,hp:hawk.hp,mode:hawk.mode,timer:hawk.timer,cycles:hawk.cycles,rounds:hawk.rounds}:null,harborRects:harborRects(),soldiers:api.enemies().filter(e=>e.stage4Kind==='soldier').map(e=>({x:e.x,y:e.y,hidden:e.hidden,aiming:e.aiming,red:e.red,launcher:e.launcher,facing:e.facing,surfaceY:e.surfaceY,gunX:e.gunX,gunY:e.gunY})),hullParts:hullParts.map(p=>({x:p.x,y:p.y,hp:p.hp,max:p.max,name:p.name,brokenAt:p.brokenAt})),notice};}
- return {reset,update,updateEnemy,filterDamage,onKilled,interceptShot,constrain,drawBackdrop,drawEnemy,drawBoss,snapshot,boundary,get inBlockadeIntro(){return !!blockadeIntro||!!magellanFinisher;},get magellanBgmFade(){return !!magellanFinisher||!!blockadeIntro&&blockadeIntro.age<DEMOLITION_START;},get harborActive(){return !finished&&phase<3;},get zone(){return blockadeIntro?(blockadeIntro.awaitingSortieVoice?'マゼラン / 出撃指令':'マゼラン / 脱出艇の離脱を待つ'):started?phase>=3?'完全破壊 / 脱出':failed?'時間切れ / 脱出失敗':'マゼラン破壊 / 残り'+Math.ceil(remaining)+'秒':scene()==='approach'?'宇宙港へ接近':scene()==='entrance'?'誘導灯 / ドック入口':scene()==='crossing'?'ルナ2内部へ進入':scene()==='interior'?'岩盤内ドック / 脱出航路':'出口 / 星空へ';}};
+ function snapshot(){return {version:"S4.3",blockadePan,blockadeX:BLOCKADE_X,whiteBase:started?whiteBaseGunPose():null,mainGun:magellanFinisher?{phase:magellanFinisher.phase,age:magellanFinisher.age,firing:magellanFinisher.phase==='fire'&&magellanFinisher.age>=MAIN_GUN_AT,shattered:!!magellanFinisher.shattered}:null,scene:scene(),blockadeIntro:blockadeIntro?{age:blockadeIntro.age,...blockadeIntroPose(blockadeIntro.age),boat:blockadeIntro.age>=BOAT_LAUNCH?evacuationBoat(blockadeIntro.age):null}:null,entryQuiet:entryQuiet(),entryCleared,wallAmount:wallAmount(),started,phase,escape,finished,failed,bossAge,remaining,bossSeconds:BOSS_SECONDS,totalHullHP:HULL_HP*3,damageBudget,bossZakuWave,bossSoldierWave,soldierWave,suitIntroduced,hawkIntroduced,hawk:hawk?{x:hawk.x,y:hawk.y,hp:hawk.hp,mode:hawk.mode,timer:hawk.timer,cycles:hawk.cycles,rounds:hawk.rounds}:null,harborRects:harborRects(),soldiers:api.enemies().filter(e=>e.stage4Kind==='soldier').map(e=>({x:e.x,y:e.y,hidden:e.hidden,aiming:e.aiming,red:e.red,launcher:e.launcher,facing:e.facing,surfaceY:e.surfaceY,gunX:e.gunX,gunY:e.gunY})),hullParts:hullParts.map(p=>({x:p.x,y:p.y,hp:p.hp,max:p.max,name:p.name,brokenAt:p.brokenAt})),notice};}
+ return {reset,update,updateEnemy,filterDamage,onKilled,interceptShot,constrain,drawBackdrop,drawEnemy,drawBoss,snapshot,boundary,get inBlockadeIntro(){return !!blockadeIntro||!!magellanFinisher;},get magellanBgmFade(){return !started&&clock>=87||!!magellanFinisher||!!blockadeIntro&&blockadeIntro.age<DEMOLITION_START;},get harborActive(){return !finished&&phase<3;},get zone(){return blockadeIntro?(blockadeIntro.awaitingSortieVoice?'マゼラン / 出撃指令':'マゼラン / 脱出艇の離脱を待つ'):started?phase>=3?'完全破壊 / 脱出':failed?'時間切れ / 脱出失敗':'マゼラン破壊 / 残り'+Math.ceil(remaining)+'秒':scene()==='approach'?'宇宙港へ接近':scene()==='entrance'?'誘導灯 / ドック入口':scene()==='crossing'?'ルナ2内部へ進入':scene()==='interior'?'岩盤内ドック / 脱出航路':'出口 / 星空へ';}};
 };
 
 
@@ -478,7 +521,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  for(const [x,y] of prototype?[]:[[560,5096],[936,5336],[1384,5024],[1744,5432],[2248,5208],[2696,5000],[3104,5368],[3504,5152]]){
   if(pass(x,y))plans.push({id:plans.length,wx:x,wy:y,floor:null,peek:[],mobile:true,maxHp:3,dead:false});
  }
- if(prototype)for(const [index,supply] of prototype.supplies.entries()){
+ if(prototype&&!prototype.sideScroll)for(const [index,supply] of prototype.supplies.entries()){
   if(supply.value<2||supply.value===2&&index%4!==0)continue;
   const team={x:supply.x,y:supply.y};
   const offsets=[[160,-88],[86,-144],[-16,-172],[-112,-128],[-164,-62],
@@ -492,7 +535,11 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
    if(rank===(supply.value===3?4:3))break;
   }
  }
- if(prototype){
+ if(prototype?.sideScroll){
+  for(const c of prototype.containers)tileCoverPlans.push({id:tileCoverPlans.length,wx:c.x,wy:c.y,floor:c.floor,air:!!c.air,peek:[c.x-82,c.x+82]});
+  for(const shelter of prototype.containers.filter(c=>!c.air)){const lane=Math.floor(shelter.y/prototype.roomHeight),x=shelter.x+85,y=shelter.y,team={x,y};for(let rank=0;rank<5;rank++)plans.push({id:plans.length,wx:x+rank*70,wy:y-(rank>=2?100+(rank%2)*80:0),floor:null,peek:[],mobile:true,team,rank,resourceTier:lane===1?2:3,maxHp:3,dead:false});}
+ }
+ if(prototype&&!prototype.sideScroll){
   for(const room of prototype.rooms){
    const candidates=prototype.supplies.filter(supply=>
     Math.floor(supply.x/window.Luna2Maze.roomWidth)===room.id%2&&
@@ -511,7 +558,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  const coverPlans=prototype?tileCoverPlans:plans;
  const federationPosts=[];
  const crossfireRounds=[];
- if(prototype){
+ if(prototype&&!prototype.sideScroll){
   const {roomWidth,roomHeight}=window.Luna2Maze;
   for(const room of prototype.rooms){
    const inside=(x,y)=>x>=room.x&&x<room.x+roomWidth&&y>=room.y&&y<room.y+roomHeight;
@@ -593,6 +640,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   }
   return {x:plan.wx,y:plan.wy};
  }
+ let duelOutro=null,duelMusaiAge=-1,thrownHawk=null;
  let duel=null,duelAge=0,downAge=0,duelBudget=3,completed=false,duelPasses=0,boardSwitched=false;
  function shotPass(x,y){return x>=0&&y>=0&&x<nav.width&&y<nav.height&&shotFree[Math.floor(y/nav.cell)*nav.cols+Math.floor(x/nav.cell)]===1;}
  const BURNER_SECONDS=22,RECOVERY_SECONDS=1;
@@ -832,7 +880,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   drawBoardingOfficer('ワッケイン','White',shipX-15,shipY+12,cx-59,cy+20,wakkein,1);
   drawBoardingOfficer('ブライト','Orange',shipX+15,shipY+12,cx+57,cy+29,bright,-1);
  }
- function drawFade(){if(boarding<=0)return;const alpha=boarding<1.2?0:boarding<2?(boarding-1.2)/.8:boarding<2.2?1:clamp((3.2-boarding),0,1);if(alpha>0){ctx.save();ctx.fillStyle='rgba(0,0,0,'+alpha+')';ctx.fillRect(0,0,W,H);ctx.restore();}}
+ function drawFade(){if(duelOutro?.phase==='fade'||completed&&duelOutro){ctx.save();ctx.fillStyle='rgba(0,0,0,'+clamp(duelOutro.age/1.6,0,1)+')';ctx.fillRect(0,0,W,H);ctx.restore();return;}if(boarding<=0)return;const alpha=boarding<1.2?0:boarding<2?(boarding-1.2)/.8:boarding<2.2?1:clamp((3.2-boarding),0,1);if(alpha>0){ctx.save();ctx.fillStyle='rgba(0,0,0,'+alpha+')';ctx.fillRect(0,0,W,H);ctx.restore();}}
  function dockBackground(c,t){if(t<33||t>=90)return;const a=images.dockBackgroundBand;if(!a)return;const exit=clamp((t-80)/10,0,1);c.save();c.beginPath();c.rect(0,0,W*(1-exit),H);c.clip();c.globalAlpha=.48;const drift=(t*12)%(W*1.5);for(let i=-1;i<2;i++)c.drawImage(a.im,a.sx,a.sy,a.sw,a.sh,i*W*1.5-drift,125,W*1.5,390);c.restore();}
  const legacy=createLegacy({...api,deferChar:true,scroll:()=>legacyScroll,drawDockBackground:dockBackground,complete:beginDuel});
  function beginDuel(){
@@ -842,14 +890,20 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   api.add(duel);api.setBoss(duel);
   for(const wing of [-1,1]){
    api.add({type:'zaku',stage4Kind:'duelEscort',x:W+120,y:H/2+wing*130,
-    hp:28,max:28,size:65,wing,mode:'regroup',timer:wing<0?1.4:2.3,facing:-1});
+    hp:44,max:44,size:65,wing,mode:'regroup',timer:wing<0?1.4:2.3,facing:-1});
   }
   api.playDuelArrival?.();
  }
  function initialize(t){initialized=true;if(t>=90){active=false;boardAge=t-33;return;}world={x:nav.start[0],y:nav.start[1]};safe={...world};camera={x:clamp(world.x-W*.35,0,nav.width-W),y:clamp(world.y-H*.5,0,nav.height-H)};const p=api.player();p.x=world.x-camera.x;p.y=world.y-camera.y;}
- function reset(){crossfireRounds.length=0;for(const post of federationPosts){post.x=post.homeX;post.y=post.homeY;post.face=post.homeFace;post.shot=post.flashUntil=post.hitUntil=post.strikeAt=post.batonReady=post.batonUntil=0;post.moving=false;}resetBurner();nextGrenadeTime=0;chaseRefresh=0;prototypeChar=null;nextCharHunt=22;prototypeReached=false;visitedRooms.clear();collectedSupplies.clear();boardingGoal=prototype?.nav.goal||boardingPositions[Math.random()<.5?0:1];legacy.reset();active=true;initialized=false;camera={x:0,y:0};world={x:nav.start[0],y:nav.start[1]};safe={...world};facing=1;boarding=boardAge=elapsed=step=0;boardingStandoff=null;carry=null;pending=false;legacyScroll=3630;duel=null;duelAge=downAge=duelPasses=0;duelBudget=3;completed=false;boardSwitched=false;for(const p of plans){p.dead=false;p.hp=p.maxHp;}}
- function tick(t,dt){if(!initialized)initialize(t);if(!active){if(completed)return;if(duel){duelAge+=dt;duelBudget=Math.min(3,duelBudget+6*dt);if(duel.hp<=0){downAge+=dt;if(downAge>=2.6){completed=true;api.setBoss(null);api.complete();}}return;}boardAge+=dt;legacyScroll=Math.min(90,33+boardAge)*110;legacy.update(33+boardAge,dt);return;}
+ function reset(){scrollFireAfter=0;crossfireRounds.length=0;for(const post of federationPosts){post.x=post.homeX;post.y=post.homeY;post.face=post.homeFace;post.shot=post.flashUntil=post.hitUntil=post.strikeAt=post.batonReady=post.batonUntil=0;post.moving=false;}resetBurner();nextGrenadeTime=0;chaseRefresh=0;prototypeChar=null;nextCharHunt=22;prototypeReached=false;visitedRooms.clear();collectedSupplies.clear();boardingGoal=prototype?.nav.goal||boardingPositions[Math.random()<.5?0:1];legacy.reset();active=true;initialized=false;camera={x:0,y:0};world={x:nav.start[0],y:nav.start[1]};safe={...world};facing=1;boarding=boardAge=elapsed=step=0;boardingStandoff=null;carry=null;pending=false;legacyScroll=3630;duel=null;duelOutro=null;duelMusaiAge=-1;thrownHawk=null;duelAge=downAge=duelPasses=0;duelBudget=3;completed=false;boardSwitched=false;for(const p of plans){p.dead=false;p.hp=p.maxHp;}}
+ function tick(t,dt){if(!initialized)initialize(t);if(!active){if(completed)return;if(duel){duelAge+=dt;duelBudget=Math.min(3,duelBudget+6*dt);if(duel.hp<=duel.max/2&&duelMusaiAge<0)duelMusaiAge=0;if(duelMusaiAge>=0)duelMusaiAge+=dt;if(duel.hp<=0){if(!duelOutro)beginDuelOutro();updateDuelOutro(dt);}return;}boardAge+=dt;legacyScroll=Math.min(90,33+boardAge)*110;legacy.update(33+boardAge,dt);return;}
   elapsed+=dt;frameDt=dt;const p=api.player();if(p.dying>0)return;
+  if(prototype?.sideScroll&&boarding===0&&!boardingStandoff){
+   const nextX=Math.min(nav.width-W,camera.x+prototype.scrollSpeed*dt),dx=nextX-camera.x;
+   if(playerCover&&playerCover.x-nextX<75)leaveCover();
+   if(dx){camera.x=nextX;api.shiftHuman?.(dx,0);if(!playerCover){const nx=world.x+dx;if(pass(nx,world.y)){world.x=nx;safe.x=nx;}}p.x=world.x-camera.x;p.y=world.y-camera.y;}
+  }
+
   if(burnerPhase!=='ready'){
    const previous=burnerTime;
    burnerTime=Math.max(0,burnerTime-dt);
@@ -881,7 +935,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   const livePlans=new Set(api.enemies().filter(e=>e.hp>0).map(e=>e.humanPlan));
   for(const plan of plans){
    if(plan.dead||livePlans.has(plan.id))continue;
-   const nearby=prototype?Math.hypot(plan.team.x-world.x,plan.team.y-world.y)<530:
+   const nearby=prototype?.sideScroll?plan.wx>world.x+160&&plan.wx<camera.x+W+160&&Math.abs(plan.wy-world.y)<620:prototype?Math.hypot(plan.team.x-world.x,plan.team.y-world.y)<530:
     Math.abs(plan.wx-camera.x-W/2)<W*.65&&Math.abs(plan.wy-camera.y-H/2)<H*.7;
    if(!nearby)continue;
    if(plan.team&&!plan.team.heading){
@@ -889,13 +943,13 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
     plan.team.heading={x:(world.x-plan.team.x)/length,y:(world.y-plan.team.y)/length};
    }
    api.add({type:'zaku',stage4Kind:'humanGuard',humanPlan:plan.id,commander:!prototype&&plan.id===9,
-    launcher:plan.id%3===1,red:!prototype&&plan.id!==9&&plan.id%3===0,resourceTier:plan.resourceTier,
+    launcher:prototype?.sideScroll?plan.rank===3:plan.id%3===1,red:!prototype&&plan.id!==9&&plan.id%3===0,resourceTier:plan.resourceTier,
     hp:plan.hp,max:plan.maxHp,flying:plan.mobile,size:60,age:0,shot:2.4+(plan.id%4)*.45,
     wx:plan.wx,wy:plan.wy,x:plan.wx-camera.x,y:plan.wy-camera.y});
   }
   if(prototype)updateCrossfire(dt);
  }
- function constrain(body){if(duel){const x=body.x,y=body.y;body.x=clamp(body.x,45,W-45);body.y=clamp(body.y,95,H-55);if(x!==body.x||y!==body.y)api.stopTarget(body);return;}if(!active)return legacy.constrain(body);if(!initialized)return;let desired={x:body.x+camera.x,y:body.y+camera.y};if(body===api.player()&&playerCover){if(!coverAvailable())leaveCover();else{desired={...safe};api.stopTarget(body);}}if(body!==api.player()){const q=nearest(desired.x,desired.y);body.x=q.x-camera.x;body.y=q.y-camera.y;return;}
+ function constrain(body){if(duel){const x=body.x,y=body.y;body.x=clamp(body.x,45,W-45);body.y=clamp(body.y,95,H-55);if(x!==body.x||y!==body.y)api.stopTarget(body);return;}if(!active)return legacy.constrain(body);if(!initialized)return;let desired={x:body.x+camera.x,y:body.y+camera.y};if(prototype?.sideScroll&&body===api.player())desired.x=clamp(desired.x,camera.x+48,camera.x+W-48);if(body===api.player()&&playerCover){if(!coverAvailable())leaveCover();else{desired={...safe};api.stopTarget(body);}}if(body!==api.player()){const q=nearest(desired.x,desired.y);body.x=q.x-camera.x;body.y=q.y-camera.y;return;}
   // Gravity changes only exploration; active burner preserves the approved movement delta.
   if(burnerPhase!=='active'){desired.y=safe.y+(prototype&&playerCover?0:fallStep);fallStep=0;}
   // Swept axis resolution prevents high SPEED tunnelling and permits sliding along rock.
@@ -914,7 +968,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
    if(grounded){for(let drop=1;drop<=nav.cell;drop++){if(!pass(pos.x,pos.y+drop)){pos.y+=drop-1;break;}}}
    grounded=!pass(pos.x,pos.y+2);if(grounded)fallVelocity=0;
    walking=grounded&&Math.abs(pos.x-safe.x)>.01;walkDistance+=Math.abs(pos.x-safe.x);if(walking)walkClock+=frameDt;else walkClock=0;
-  }else walking=false;world=pos;safe={...pos};let next={x:clamp(pos.x-W*.42,0,nav.width-W),y:clamp(pos.y-H*.5,0,nav.height-H)};const sx=next.x-camera.x,sy=next.y-camera.y;camera=next;if(sx||sy)api.shiftHuman?.(sx,sy);body.x=pos.x-camera.x;body.y=pos.y-camera.y;if(burnerPhase==='active'?Math.hypot(pos.x-desired.x,pos.y-desired.y)>1:Math.abs(pos.x-desired.x)>1)api.stopTarget(body);if(burnerPhase!=='active')api.clearHumanVerticalTarget?.();
+  }else walking=false;world=pos;safe={...pos};let next={x:prototype?.sideScroll?camera.x:clamp(pos.x-W*.42,0,nav.width-W),y:clamp(pos.y-H*.5,0,nav.height-H)};const sx=next.x-camera.x,sy=next.y-camera.y;camera=next;if(sx||sy)api.shiftHuman?.(sx,sy);body.x=pos.x-camera.x;body.y=pos.y-camera.y;if(burnerPhase==='active'?Math.hypot(pos.x-desired.x,pos.y-desired.y)>1:Math.abs(pos.x-desired.x)>1)api.stopTarget(body);if(burnerPhase!=='active')api.clearHumanVerticalTarget?.();
   let best=Infinity;for(let i=0;i<nav.route.length;i++){const d=(nav.route[i][0]-pos.x)**2+(nav.route[i][1]-pos.y)**2;if(d<best){best=d;step=i;}}
  }
 
@@ -935,6 +989,14 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  function drawOption(i,x,y){if(!active)return false;drawPerson(pose(i%2?'White':'Orange'),x,y,56,facing);return true;}
  function drawHammer(point){if(!active)return false;sprite('humanHaro',point.x,point.y,38);return true;}
  function drawPrototypeMap(){
+  if(prototype.sideScroll){
+   const x=W-202,y=28,w=176,h=64;ctx.save();ctx.fillStyle='#07131fe8';ctx.fillRect(x-8,y-8,w+16,h+37);
+   for(let lane=0;lane<prototype.lanes;lane++){ctx.fillStyle=lane===Math.floor(world.y/prototype.roomHeight)?'#72dccb':'#527b8b';ctx.fillRect(x,y+lane*19,w,8);}
+   ctx.fillStyle='#efffff';ctx.fillRect(x+world.x/nav.width*w-2,y+Math.floor(world.y/prototype.roomHeight)*19-2,4,12);
+   ctx.strokeStyle='#ffda7a';ctx.strokeRect(x+camera.x/nav.width*w,y-3,W/nav.width*w,55);ctx.restore();
+   label('ルナ2内部 / 上下ルート・素材回収',W/2,112,18);label('回収 '+collectedSupplies.size+' / '+prototype.supplies.length,W/2,136,14);return;
+  }
+
   const {roomWidth,roomHeight}=window.Luna2Maze;
   const column=Math.floor(world.x/roomWidth),row=Math.floor(world.y/roomHeight);
   const current=prototype.rooms.find(room=>room.x===column*roomWidth&&room.y===row*roomHeight);
@@ -1106,8 +1168,8 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   if(e.mode==='regroup'){
    const targetX=clamp(player.x+290,W*.58,W-110);
    const targetY=clamp(player.y+e.wing*145,115,H-85);
-   e.x+=clamp(targetX-e.x,-300*dt,300*dt);
-   e.y+=clamp(targetY-e.y,-175*dt,175*dt);
+   e.x+=clamp(targetX-e.x,-340*dt,340*dt);
+   e.y+=clamp(targetY-e.y,-230*dt,230*dt);
    e.facing=player.x<e.x?-1:1;
    if(e.timer<=0&&e.x<W-40){
     e.mode=Math.random()<.5?'burst':'windup';
@@ -1119,18 +1181,18 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
    e.facing=player.x<e.x?-1:1;
    api.fire(e.x+e.facing*24,e.y,285,1);
    e.shotsLeft--;
-   e.timer=e.shotsLeft?.23:.65;
+   e.timer=e.shotsLeft?.23:.45;
    if(!e.shotsLeft)e.mode='regroup';
   }else if(e.mode==='windup'&&e.timer<=0){
    e.mode='slash';e.timer=.55;e.connected=false;
    const angle=Math.atan2(e.target.y-e.y,e.target.x-e.x);
-   e.vx=Math.cos(angle)*630;e.vy=Math.sin(angle)*630;
+   e.vx=Math.cos(angle)*720;e.vy=Math.sin(angle)*720;
   }else if(e.mode==='slash'){
    e.x=clamp(e.x+e.vx*dt,40,W-45);e.y=clamp(e.y+e.vy*dt,95,H-55);
    if(!e.connected&&Math.hypot(player.x-e.x,player.y-e.y)<26+(api.hitRadius?.()||13)&&!api.meleeSafe?.(e)){
     e.connected=true;api.hit(25,1,e);
    }
-   if(e.timer<=0){e.mode='regroup';e.timer=.8;}
+   if(e.timer<=0){e.mode='regroup';e.timer=.65;}
   }
   return true;
  }
@@ -1227,8 +1289,37 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   }
   return true;
  }
- function drawSpace(){ctx.save();ctx.fillStyle='#020b19';ctx.fillRect(0,0,W,H);for(let i=0;i<86;i++){ctx.fillStyle=i%5?'#42647a':'#b3d3e3';ctx.fillRect((i*173-duelAge*(4+i%4)+W*100)%W,(i*97)%H,i%5?1.5:2.5,i%5?1.5:2.5);}sprite('lunaTwo',160-duelAge*1.4,180,320,.3);label('ルナ2外宙域 / シャア隊を迎撃',W/2,112,19);if(duelAge<4)label('ホワイトベースは先行 — シャアを迎撃',W/2,H-80,18);if(duel.hp<=0){drawDuelPose('duelCharMove',duel.x,duel.y+downAge*60,(duel.facing??-1)>0,Math.max(0,1-downAge/2.5));label('シャアザク撃破 — 脱出成功',W/2,210,25);}ctx.restore();}
- function drawDuelPose(key,x,y,flip=false,alpha=1){const a=images[key];if(!a)return;const zaku=images.zaku;const height=zaku?65*zaku.sh/zaku.sw:65;const scale=height/(a.bodyHeight||a.sh);ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=false;ctx.drawImage(a.im,a.sx,a.sy,a.sw,a.sh,(a.sx-(a.bodyX??a.sx+a.sw/2))*scale,height/2+(a.sy-(a.bodyBottom??a.sy+a.sh))*scale,a.sw*scale,a.sh*scale);ctx.restore();}
+
+ function duelMusaiPose(){const t=clamp(Math.max(0,duelMusaiAge)/6,0,1),k=t*t*(3-2*t);return {x:W+240+(W*.79-W-240)*k,y:155,w:300};}
+ function beginDuelOutro(){if(duelOutro)return;duelMusaiAge=Math.max(0,duelMusaiAge);duelOutro={phase:'throw',age:0,fromX:duel.x,fromY:duel.y,face:api.player().x>duel.x?1:-1,released:false};duel.mode='finalThrow';api.setBoss(null);}
+ function updateThrownHawk(dt){
+  const h=thrownHawk;if(!h||h.dead)return;const p=api.player(),ox=h.x,oy=h.y;h.age+=dt;
+  if(h.age<.95){const target=Math.atan2(p.y-h.y,p.x-h.x),delta=Math.atan2(Math.sin(target-h.angle),Math.cos(target-h.angle));h.angle+=clamp(delta,-.60*dt,.60*dt);}
+  h.x+=Math.cos(h.angle)*900*dt;h.y+=Math.sin(h.angle)*900*dt;h.trail.push({x:ox,y:oy});if(h.trail.length>7)h.trail.shift();
+  const dx=h.x-ox,dy=h.y-oy,t=clamp(((p.x-ox)*dx+(p.y-oy)*dy)/(dx*dx+dy*dy||1),0,1);
+  if(Math.hypot(p.x-ox-dx*t,p.y-oy-dy*t)<14+(api.hitRadius?.()||13)){h.dead=true;api.hit(32,2,{x:h.x,y:h.y,coverOriginX:duel.x});}
+  if(h.x<-100||h.x>W+100||h.y<-100||h.y>H+100||h.age>2.4)h.dead=true;
+ }
+ function updateDuelOutro(dt){
+  if(api.player().dying>0)return;const o=duelOutro;o.age+=dt;updateThrownHawk(dt);
+  if(o.phase==='throw'){
+   if(o.age>=.42&&!o.released){o.released=true;const p=api.player(),x=duel.x+o.face*27,y=duel.y-5;thrownHawk={x,y,angle:Math.atan2(p.y-y,p.x-x),age:0,trail:[],dead:false};}
+   if(o.age>=1.12){o.phase='retreat';o.age=0;o.fromX=duel.x;o.fromY=duel.y;}
+  }else if(o.phase==='retreat'){
+   const t=clamp(o.age/4.5,0,1),k=t*t*(3-2*t),ship=duelMusaiPose();duel.x=o.fromX+(ship.x-o.fromX)*k;duel.y=o.fromY+(ship.y-o.fromY)*k;
+   if(t>=1){o.phase='voice';o.age=0;o.voice={};api.playDuelOutro?.();}
+  }else if(o.phase==='voice'){
+   const done=api.duelOutroFinished?api.duelOutroFinished(o.voice,dt):o.age>=4.27;if(done){o.phase='fade';o.age=0;}
+  }else if(o.phase==='fade'&&o.age>=1.6){completed=true;api.complete();}
+ }
+ function drawDuelOutro(){
+  const o=duelOutro;if(!o)return;
+  if(o.phase==='throw')drawDuelPose('duelCharThrow'+Math.min(7,Math.floor(o.age/ .14)),duel.x,duel.y,o.face>0);
+  else if(o.phase==='retreat'){const t=clamp(o.age/4.5,0,1);drawDuelPose('duelCharThrow7',duel.x,duel.y,false,1-clamp((t-.8)/.2,0,1),1-.86*t);}
+  const h=thrownHawk;if(h&&!h.dead){ctx.save();ctx.strokeStyle='#ffb14299';ctx.lineWidth=2;ctx.beginPath();h.trail.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.translate(h.x,h.y);ctx.rotate(h.angle+h.age*18);sprite('duelThrownHawk',0,0,30);ctx.restore();}
+ }
+ function drawSpace(){ctx.save();ctx.fillStyle='#020b19';ctx.fillRect(0,0,W,H);for(let i=0;i<86;i++){ctx.fillStyle=i%5?'#42647a':'#b3d3e3';ctx.fillRect((i*173-duelAge*(4+i%4)+W*100)%W,(i*97)%H,i%5?1.5:2.5,i%5?1.5:2.5);}sprite('lunaTwo',160-duelAge*1.4,180,320,.3);label('ルナ2外宙域 / シャア隊を迎撃',W/2,112,19);if(duelAge<4)label('ホワイトベースは先行 — シャアを迎撃',W/2,H-80,18);if(duelMusaiAge>=0){const ship=duelMusaiPose();sprite('charMusaiBackground',ship.x,ship.y,ship.w,.65);}if(duelOutro)drawDuelOutro();ctx.restore();}
+ function drawDuelPose(key,x,y,flip=false,alpha=1,size=1){const a=images[key];if(!a)return;const zaku=images.zaku;const height=(zaku?65*zaku.sh/zaku.sw:65)*size;const scale=height/(a.bodyHeight||a.sh);ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=false;ctx.drawImage(a.im,a.sx,a.sy,a.sw,a.sh,(a.sx-(a.bodyX??a.sx+a.sw/2))*scale,height/2+(a.sy-(a.bodyBottom??a.sy+a.sh))*scale,a.sw*scale,a.sh*scale);ctx.restore();}
  function drawDuel(){
   if(!duel||duel.hp<=0)return;
   ctx.save();ctx.lineCap='round';ctx.lineWidth=3;
@@ -1247,7 +1338,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
    drawDuelPose(key,duel.x,duel.y,(duel.facing??-1)>0);ctx.restore();
   }else drawDuelPose(key,duel.x,duel.y,(duel.facing??-1)>0);
  }
- function drawDuelBar(){if(!duel||completed)return;ctx.save();ctx.fillStyle='#07182de8';ctx.fillRect(300,18,600,62);label(duelEnraged(duel)?'CHAR ZAKU / 高速戦闘':'CHAR ZAKU / 機動戦闘',W/2,42,19);ctx.fillStyle='#334654';ctx.fillRect(410,58,380,8);ctx.fillStyle='#ff9b89';ctx.fillRect(410,58,380*Math.max(0,duel.hp)/duel.max,8);ctx.restore();}
+ function drawDuelBar(){if(!duel||completed||duelOutro)return;ctx.save();ctx.fillStyle='#07182de8';ctx.fillRect(300,18,600,62);label(duelEnraged(duel)?'CHAR ZAKU / 高速戦闘':'CHAR ZAKU / 機動戦闘',W/2,42,19);ctx.fillStyle='#334654';ctx.fillRect(410,58,380,8);ctx.fillStyle='#ff9b89';ctx.fillRect(410,58,380*Math.max(0,duel.hp)/duel.max,8);ctx.restore();}
  let nextGrenadeTime=0;
  const GRENADE_FLIGHT=.65, GRENADE_FUSE=1.65, GRENADE_RADIUS=67;
  function grenadePoint(grenade,progress){
@@ -1302,7 +1393,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  }
  function updateCharHunt(){
   if(prototypeChar||elapsed<nextCharHunt)return;
-  const offsets=[[-600,-130],[600,-130],[0,-420],[0,420],[-390,70],[390,70]];
+  const offsets=prototype?.sideScroll?[[W-api.player().x+60,-80],[W-api.player().x+60,80],[600,0]]:[[-600,-130],[600,-130],[0,-420],[0,420],[-390,70],[390,70]];
   const candidates=offsets.map(([dx,dy])=>({wx:world.x+dx,wy:world.y+dy}))
    .filter(p=>pass(p.wx,p.wy));
   const offscreen=candidates.filter(p=>p.wx<camera.x||p.wx>camera.x+W||p.wy<camera.y||p.wy>camera.y+H);
@@ -1316,12 +1407,13 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  }
  function startCharRetreat(e){
   if(e.retreatUntil)return;
+  e.retreatHp=Math.max(0,e.hp);
   e.retreatUntil=elapsed+3.4;
   e.laserTarget=null;e.huntBurst=0;e.aiming=false;e.hp=Math.max(1,e.hp);
  }
  function finishCharDeparture(e){
   e.hp=0;e.retreated=true;prototypeChar=null;
-  nextCharHunt=elapsed+15+Math.random()*12;
+  nextCharHunt=elapsed+(prototype?.sideScroll?25:15)+Math.random()*12;
  }
  function outsideCamera(x,y){
   return x<camera.x-44||x>camera.x+W+44||y<camera.y-44||y>camera.y+H+44;
@@ -1409,7 +1501,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   e.face=world.x<e.wx?-1:1;
   e.shot-=dt;
   if(e.x<20||e.x>W-20||e.y<30||e.y>H-30){
-   e.burstLeft=0;e.laserTarget=null;return;
+   e.burstLeft=0;e.laserTarget=null;e.fanTarget=null;e.aiming=false;return;
   }
   const p=api.player(),muzzleX=e.x+e.face*13;
   if(e.commander){
@@ -1431,21 +1523,16 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  function updateHuntAttack(e,tuning){
   if(e.shot>0)return;
   const player=api.player(),x=e.x+e.face*15,y=e.y;
-  if(!shotLineClear({x,y},player)){e.huntBurst=0;return;}
-  let angle=Math.atan2(player.y-y,player.x-x);
-  if(!e.huntBurst){
-   const speed=710+tuning.rank*22;
-   api.addBullet({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
-    r:4,w:38,h:7,type:'laser',charBeam:true,angle,damage:28,huntShot:true,coverOriginX:x+camera.x,coverOriginY:y+camera.y});
-   e.huntBurst=6;e.shot=.23;
-  }else{
-   angle+=(Math.random()-.5)*.22;
-   const speed=395+tuning.rank*12;
-   api.addBullet({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
-    r:4,damage:14,huntShot:true,coverOriginX:x+camera.x,coverOriginY:y+camera.y});
-   e.huntBurst--;
-   e.shot=e.huntBurst?.10:.62;
+  if(e.laserTarget){
+   const target={x:e.laserTarget.x-camera.x,y:e.laserTarget.y-camera.y};
+   fireExplorationFan(e,x,target,true,tuning);
+   e.laserTarget=null;e.aiming=false;e.huntBurst=0;
+   e.shot=1.9-.12*tuning.rank;
+   return;
   }
+  if(!shotLineClear({x,y},player))return;
+  e.laserTarget={...world};
+  e.aiming=true;e.shot=.7;
  }
  function squadContainerPost(e){
   for(const plan of tileCoverPlans){
@@ -1470,7 +1557,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   e.shot-=dt;
   const seesPlayer=!(api.player().dying>0)&&!enemyLostPlayer(e)&&Math.hypot(world.x-e.wx,world.y-e.wy)<530&&
    crossfireLineClear(e.wx,e.wy,world.x,world.y);
-  if(seesPlayer&&!e.sawPlayer)e.shot=Math.min(e.shot,.12);
+  if(seesPlayer&&!e.sawPlayer)e.shot=Math.min(e.shot,.35);
   e.sawPlayer=seesPlayer;
   if(e.coverPost&&!lineCrossesCover(e.coverPost.x,e.coverPost.y,world.x,world.y,e.coverPost.box)){
    e.coverPost=null;e.hidden=false;
@@ -1492,7 +1579,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   }
   if(seesPlayer&&rank>=2&&e.age>.85&&!e.coverPost)e.coverPost=squadContainerPost(e);
   if(!seesPlayer&&!e.coverPost){
-   e.coverPost=null;e.hidden=false;e.burstLeft=0;
+   e.coverPost=null;e.hidden=false;e.burstLeft=0;e.fanTarget=null;e.aiming=false;
    moveGuard(e,{x:plan.wx,y:plan.wy},165,dt);
   }else if(e.coverPost){
    const post=e.coverPost;
@@ -1502,7 +1589,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
    const peekPoint={x:post.x,y:post.peekY};
    if(post.reached)moveGuard(e,peek?peekPoint:post,160,dt);
    e.hidden=post.reached&&!peek&&Math.hypot(post.x-e.wx,post.y-e.wy)<26;
-   if(e.hidden)e.burstLeft=0;
+   if(e.hidden){e.burstLeft=0;e.fanTarget=null;e.aiming=false;}
   }else{
    const flank=rank===0?0:rank%2===1?1:-1;
    const stop=155+rank*42;
@@ -1522,7 +1609,37 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   if(rank===0&&plan.resourceTier===3&&tryGuardGrenade(e,muzzleX,tuning))return;
   fireGuardBurst(e,muzzleX,tuning,p);
  }
+ function fireExplorationFan(e,muzzleX,target,commander,tuning){
+  const origin={x:muzzleX,y:e.y};
+  if(!shotLineClear(origin,target))return;
+  if(prototype?.sideScroll&&muzzleX<=api.player().x+60)return;
+  const direction=prototype?.sideScroll?Math.PI+clamp(Math.atan2(e.y-target.y,muzzleX-target.x),-.20,.20):Math.atan2(target.y-e.y,target.x-muzzleX);
+  const count=commander?(tuning.level>=3?5:3):(tuning.level>=4?5:3);
+  const spacing=commander?.34:.36;
+  const speed=commander?260+tuning.rank*12:210;
+  for(let index=0;index<count;index++){
+   const angle=direction+(index-(count-1)/2)*spacing;
+   const bullet={x:muzzleX,y:e.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+    r:3,damage:commander?25:14,explorationFan:true,
+    coverOriginX:muzzleX+camera.x,coverOriginY:e.y+camera.y};
+   if(commander)Object.assign(bullet,{w:26,h:6,type:'laser',charBeam:true,angle,huntShot:true});
+   api.addBullet(bullet);
+  }
+ }
  function fireGuardBurst(e,muzzleX,tuning,player){
+  if(prototype){
+   e.burstLeft=0;
+   if(!e.fanTarget){
+    e.fanTarget={x:player.x+camera.x,y:player.y+camera.y};
+    e.aiming=true;e.shot=.45;
+    return;
+   }
+   const target={x:e.fanTarget.x-camera.x,y:e.fanTarget.y-camera.y};
+   fireExplorationFan(e,muzzleX,target,false,tuning);
+   e.fanTarget=null;e.aiming=false;e.crossfireFlash=elapsed+.12;
+   e.shot=tuning.guardInterval;
+   return;
+  }
   if(!e.burstLeft){
    const horizontal=Math.abs(player.y-e.y)<42&&Math.abs(player.x-muzzleX)>80;
    e.burstLeft=horizontal?(tuning.level>=4?8:6):(tuning.level>=4?3:2);
@@ -1535,6 +1652,32 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   e.burstLeft--;
   e.shot=e.burstLeft>0?e.burstDelay:tuning.guardInterval-(e.resourceTier===3?.75:0);
  }
+
+ let scrollFireAfter=0;
+ function updateScrollGuard(e,dt){
+  const commander=!!e.huntPlan,plan=plans[e.humanPlan];e.shot-=dt;
+  if(commander){
+   if(e.coverExit){updateCharCoverExit(e,dt);return true;}
+   if(e.retreatUntil){updateCharRetreat(e,dt);return true;}
+   if(e.age>14||enemyLostPlayer(e)){startCharRetreat(e);return true;}
+   const goal={x:camera.x+W*.77,y:clamp(world.y+Math.sin(e.age*1.8)*135,96,nav.height-96)};
+   moveGuard(e,goal,110,dt);
+  }else{
+   const phase=(e.age+(plan.rank||0)*.8)%5.4;
+   e.coverPost??=squadContainerPost(e);
+   e.hidden=false;
+   if(e.coverPost){const post=e.coverPost,target=phase<1.5?post:{x:post.x,y:post.peekY};moveGuard(e,target,90,dt);e.hidden=phase<1.5&&Math.hypot(e.wx-post.x,e.wy-post.y)<26;}
+   else moveGuard(e,{x:Math.max(camera.x+150,plan.wx-180),y:plan.wy},24,dt);
+  }
+  e.x=e.wx-camera.x;e.y=e.wy-camera.y;e.face=-1;
+  if(e.x<-80){e.hp=0;e.retreated=true;if(plan)plan.dead=true;return true;}
+  if(e.x<=api.player().x+75||e.x>W+30||e.y<40||e.y>H-50||e.hidden){e.fanTarget=null;e.aiming=false;return true;}
+  if(e.shot<=0){
+   if(!e.fanTarget){e.fanTarget={x:world.x,y:world.y};e.aiming=true;e.shot=commander?.7:.5;}
+   else if(elapsed>=scrollFireAfter){const target={x:e.fanTarget.x-camera.x,y:e.fanTarget.y-camera.y};if(e.launcher){const angle=Math.PI+clamp(Math.atan2(e.y-target.y,e.x-target.x),-.2,.2);api.addBullet({x:e.x-18,y:e.y,vx:Math.cos(angle)*185,vy:Math.sin(angle)*185,angle,r:5,damage:24,type:'missile',gattleHoming:true,age:0,trail:[],coverOriginX:e.wx-18,coverOriginY:e.wy});}else fireExplorationFan(e,e.x-15,target,commander,pressure());e.fanTarget=null;e.aiming=false;e.crossfireFlash=elapsed+.12;e.shot=commander?2.9:e.launcher?4.5:3.6+(plan.rank||0)*.35;scrollFireAfter=elapsed+.42;}
+  }
+  return true;
+ }
  function updateEnemy(e,dt){if(e.stage4Kind==='duelEscort')return updateDuelEscort(e,dt);if(e.stage4Kind==='duelChar'){
   const {x,y,mode}=e;
   const result=updateDuel(e,dt);
@@ -1544,6 +1687,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   }
   return result;
  }if(!active&&e.stage4Kind==='soldier'){return legacy.updateEnemy(e,dt*(1+pressure().rank*.05));}if(e.stage4Kind!=='humanGuard')return active?false:legacy.updateEnemy(e,dt);e.age+=dt;
+ if(prototype?.sideScroll)return updateScrollGuard(e,dt);
  if(e.huntPlan){
   if(e.coverExit){updateCharCoverExit(e,dt);return true;}
   if(elapsed>=e.huntUntil)startCharRetreat(e);
@@ -1577,9 +1721,29 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   ctx.save();ctx.fillStyle='#52dfff';ctx.fillRect(e.x-e.face*16-2,e.y+19,5,14+Math.sin(e.age*55)*3);
   ctx.fillStyle='#defcff';ctx.fillRect(e.x-e.face*16,e.y+20,2,8);ctx.restore();
  }
- function drawEnemy(e){if(e.stage4Kind==='duelEscort')return drawDuelEscort(e);if(e.stage4Kind==='duelChar'){drawDuel();return true;}if(!active&&e.stage4Kind==='soldier'){ctx.save();ctx.translate(e.x,e.y);if(e.top)ctx.scale(1,-1);drawPerson('humanZeon'+(e.launcher?'Bazooka':'Rifle')+(e.aiming?'Ready':e.hidden?'Move':'Fire'),0,0,26,e.facing===1?-1:1);ctx.restore();if(e.red)label('P',e.x,e.y-28,12);return true;}if(e.stage4Kind!=='humanGuard')return active?false:legacy.drawEnemy(e);const exitFade=e.coverExit?.fade||0;if(e.flying&&!e.hidden&&!exitFade)drawEnemyThrust(e);const key=e.commander?'humanCharRifle':'humanZeonRifle'+(e.aiming||e.grenadePoseUntil>elapsed?'Ready':e.hidden?'Move':e.crossfireFlash>elapsed||e.shot>pressure().guardInterval-.32||e.burstLeft>0?'Fire':'Move');drawPerson(key,e.x,e.y+(e.coverPost?.reached&&e.hidden?9:0),e.coverPost?.reached&&e.hidden?45:60,e.face===1?-1:1,Math.max(0,1-exitFade/.38)*(e.hitUntil>elapsed?.55:1));if(e.coverPost&&e.hidden)drawHumanCover(e.coverPost.plan);if(!e.huntPlan)drawHumanCover(plans[e.humanPlan]);else if(e.coverExit){if(!exitFade)label('シャア離脱中',e.x,e.y-46,14);}else if(e.retreatUntil)label('シャア撤退中',e.x,e.y-46,14);else label('シャア HP '+Math.ceil(e.hp),e.x,e.y-46,14);if(e.aiming||e.grenadePoseUntil>elapsed)label('!',e.x,e.y-38,18);if(e.red&&!e.hidden)label('P',e.x,e.y-40,12);return true;}
- function damage(e,n,source){if(e.stage4Kind==='duelEscort')return duel.hp>0?n:0;if(e.retreatUntil)return 0;if(e.stage4Kind==='duelChar'){if(e.hp<=0)return 0;const d=Math.min(e.hp,duelBudget,n*(e.mode==='recover'||e.mode==='machinegun'?1:e.mode==='rush'?.12:.32));duelBudget-=d;return d;}if(e.stage4Kind!=='humanGuard')return active?n:legacy.filterDamage(e,n,source);if(e.hidden&&!(source?.r>=50))return 0;return n;}
- function killed(e){if(e.stage4Kind==='duelChar'){if(!e.paid){e.paid=true;api.score(2400);api.material(e.x,e.y,3,3);api.explode(e.x,e.y,'#ffc199',35);}return true;}if(e.stage4Kind!=='humanGuard')return active?false:legacy.onKilled(e);if(e.huntPlan){startCharRetreat(e);return true;}if(prototype){
+ function drawExplorationGuardCue(e){
+  if(!prototype)return;
+  const target=e.laserTarget||e.fanTarget;
+  if(target&&e.aiming&&!e.hidden&&!e.retreatUntil&&!e.coverExit){
+   ctx.save();
+   ctx.strokeStyle=e.commander?'#ff7b9caa':'#ffd17b99';
+   ctx.lineWidth=1.5;ctx.setLineDash([7,9]);
+   ctx.beginPath();ctx.moveTo(e.x+e.face*15,e.y);
+   ctx.lineTo(target.x-camera.x,target.y-camera.y);ctx.stroke();
+   ctx.restore();
+  }
+  if(!e.huntPlan)return;
+  const hp=e.retreatUntil?e.retreatHp:e.hp;
+  ctx.save();
+  ctx.fillStyle='#101b2de6';ctx.fillRect(e.x-43,e.y-70,86,12);
+  ctx.fillStyle='#ff667e';ctx.fillRect(e.x-41,e.y-68,82*clamp(hp/e.max,0,1),8);
+  ctx.fillStyle='#fff0f2';ctx.font='11px monospace';ctx.textAlign='center';
+  ctx.fillText(Math.ceil(hp)+' / '+e.max,e.x,e.y-75);
+  ctx.restore();
+ }
+ function drawEnemy(e){if(e.stage4Kind==='duelEscort')return drawDuelEscort(e);if(e.stage4Kind==='duelChar'){drawDuel();return true;}if(!active&&e.stage4Kind==='soldier'){ctx.save();ctx.translate(e.x,e.y);if(e.top)ctx.scale(1,-1);drawPerson('humanZeon'+(e.launcher?'Bazooka':'Rifle')+(e.aiming?'Ready':e.hidden?'Move':'Fire'),0,0,26,e.facing===1?-1:1);ctx.restore();if(e.red)label('P',e.x,e.y-28,12);return true;}if(e.stage4Kind!=='humanGuard')return active?false:legacy.drawEnemy(e);drawExplorationGuardCue(e);const exitFade=e.coverExit?.fade||0;if(e.flying&&!e.hidden&&!exitFade)drawEnemyThrust(e);const key=e.commander?'humanCharRifle':e.launcher&&prototype?.sideScroll?'humanZeonBazooka'+(e.aiming?'Ready':e.crossfireFlash>elapsed?'Fire':'Move'):'humanZeonRifle'+(e.aiming||e.grenadePoseUntil>elapsed?'Ready':e.hidden?'Move':e.crossfireFlash>elapsed||e.shot>pressure().guardInterval-.32||e.burstLeft>0?'Fire':'Move');drawPerson(key,e.x,e.y+(e.coverPost?.reached&&e.hidden?9:0),e.coverPost?.reached&&e.hidden?45:60,e.face===1?-1:1,Math.max(0,1-exitFade/.38)*(e.hitUntil>elapsed?.55:1));if(e.coverPost&&e.hidden)drawHumanCover(e.coverPost.plan);if(!e.huntPlan)drawHumanCover(plans[e.humanPlan]);else if(e.coverExit){if(!exitFade)label('シャア離脱中',e.x,e.y-46,14);}else if(e.retreatUntil)label('シャア撤退中',e.x,e.y-46,14);else label('シャア',e.x,e.y-46,14);if(e.aiming||e.grenadePoseUntil>elapsed)label('!',e.x,e.y-38,18);if(e.red&&!e.hidden)label('P',e.x,e.y-40,12);return true;}
+ function damage(e,n,source){if(e.stage4Kind==='duelEscort')return duel.hp>0?n*.7:0;if(e.retreatUntil)return 0;if(e.stage4Kind==='duelChar'){if(e.hp<=0)return 0;const d=Math.min(e.hp,duelBudget,n*(e.mode==='recover'||e.mode==='machinegun'?1:e.mode==='rush'?.12:.32));duelBudget-=d;return d;}if(e.stage4Kind!=='humanGuard')return active?n:legacy.filterDamage(e,n,source);if(e.hidden&&!(source?.r>=50))return 0;return n;}
+ function killed(e){if(e.stage4Kind==='duelChar'){if(!e.paid){e.paid=true;api.score(2400);api.material(e.x,e.y,3,3);beginDuelOutro();}return true;}if(e.stage4Kind!=='humanGuard')return active?false:legacy.onKilled(e);if(e.huntPlan){startCharRetreat(e);return true;}if(prototype){
   const plan=plans[e.humanPlan];
   if(plan.dead)return true;
   plan.dead=true;
@@ -1626,6 +1790,6 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
   return true;
  }
  if(!shotPass(s.x+camera.x,s.y+camera.y)){if(['bazooka','cannon'].includes(s.kind))api.detonate(s);else s.life=0;return true;}s.hitTargets ||= new Set();for(const e of api.enemies()){if(e.stage4Kind!=='humanGuard'||e.hp<=0||s.hitTargets.has(e))continue;if(Math.abs(s.x-e.x)>s.w/2+24||Math.abs(s.y-e.y)>s.h/2+24)continue;if(['bazooka','cannon'].includes(s.kind)){api.detonate(s);return true;}api.damage(e,s.damage,{x:s.x,y:s.y,r:Math.max(s.w,s.h)/2});s.hitTargets.add(e);if(s.kind!=='laser'){s.life=0;return true;}}return false;}
- function snapshot(){const old=legacy.snapshot();return {...old,version:'S4.5',mazeTest:prototype?{signature:prototype.signature,reached:prototypeReached,visited:visitedRooms.size}:null,pressure:pressure(),terrainEdgeCount:terrainEdges.length,completed,duelAge,duelPasses,duelBudget,duel:duel?{x:duel.x,y:duel.y,hp:duel.hp,max:duel.max,mode:duel.mode,timer:duel.timer,target:duel.target,vx:duel.vx,vy:duel.vy,downAge}:null,human:active,burner:burnerStatus(),pending,playerCover:playerCover?{...playerCover}:null,coverTargets:coverTargets(),world:{...world},camera:{...camera},boarding,boardSwitched,boardAge,carry,progress:step/(nav.route.length-1),routeStep:step,goal:boardingGoal,start:nav.start,facing,maze:{width:nav.width,height:nav.height,cell:nav.cell},guards:api.enemies().filter(e=>e.stage4Kind==='humanGuard').map(e=>({id:e.humanPlan,x:e.x,y:e.y,wx:e.wx,wy:e.wy,hidden:e.hidden,hp:e.hp,red:e.red,commander:e.commander})),harborRects:duel?[]:old.harborRects,scene:active?'human-maze':duel?completed?'stage-complete':duel.hp<=0?'duel-victory':'char-duel':old.failed?'escape-failed':old.phase===3?'departure':old.started?'magellan-blockade':33+boardAge>=80?'dock-exit':'gundam-scroll'};}
- return {...legacy,meleeLineClear:shotLineClear,guideBazooka,updateGuardGrenade,drawGuardGrenade,reset,activateBurner,burnerStatus,canToggleCover,toggleCover,coverBlocks,get playerHidden(){return !!playerCover&&coverAvailable();},get walkingMode(){return walkingMode();},update:tick,advanceBoarding,drawOverlay:drawFade,constrain,drawBackdrop:backdrop,drawEnemy,updateEnemy,filterDamage:damage,onKilled:killed,interceptShot:intercept,drawPlayer,drawHumanOption:drawOption,drawHumanHammer:drawHammer,snapshot,boundary:(wx,top)=>(active||duel)?(top?0:H):legacy.boundary(wx,top),drawBoss:()=>{if(duel)drawDuelBar();else if(!active)legacy.drawBoss();},get inBoarding(){return boarding>0;},get inBlockadeIntro(){return !active&&!duel&&legacy.inBlockadeIntro;},get magellanBgmFade(){return !active&&!duel&&legacy.magellanBgmFade;},get humanActive(){return active;},get usesTileMaze(){return !!prototype;},get facing(){return facing;},get pending(){return pending;},get routeScroll(){return active?0:legacyScroll;},get harborActive(){return (active||duel)?false:legacy.harborActive;},get zone(){return prototype&&active?(api.explorationTest?'ルナ2内部 / 探索試作':'ルナ2内部 / ガンダム搭乗へ'):active?'アムロ潜入 / 搭乗地点へ':duel?'ルナ2外 / シャアザク決闘':legacy.zone;},restoreHuman:()=>{if(active){resetBurner();const p=api.player();p.x=safe.x-camera.x;p.y=safe.y-camera.y;api.stopTarget(p);}},blocksEnemyBullet:(b,previous)=>{if(active)return (previous?!shotLineClear(previous,b):!shotPass(b.x+camera.x,b.y+camera.y))||tileCoverStopsBullet(previous,b)||(coverBlocks(b)&&Math.abs(b.x-api.player().x)<(b.w||0)/2+(b.r||0)+(api.hitRadius?.()||15)+20&&Math.abs(b.y-api.player().y)<(b.h||0)/2+(b.r||0)+(api.hitRadius?.()||15)+20);if(duel)return false;return b.y<=legacy.boundary(legacyScroll+b.x,true)||b.y>=legacy.boundary(legacyScroll+b.x,false)||legacy.snapshot().harborRects.some(r=>r.kind==='platform'&&b.x>r.x+12&&b.x<r.x+r.w-12&&b.y>r.y+8&&b.y<r.y+r.h-8);},passable:pass};
+ function snapshot(){const old=legacy.snapshot();return {...old,version:'S4.5',duelOutro:duelOutro?{phase:duelOutro.phase,age:duelOutro.age,released:duelOutro.released}:null,duelMusai:duelMusaiAge>=0?duelMusaiPose():null,thrownHawk:thrownHawk?{...thrownHawk,trail:undefined}:null,mazeTest:prototype?{signature:prototype.signature,reached:prototypeReached,visited:visitedRooms.size}:null,pressure:pressure(),explorationChar:prototypeChar?{hp:prototypeChar.retreatUntil?prototypeChar.retreatHp:prototypeChar.hp,max:prototypeChar.max,retreating:!!prototypeChar.retreatUntil}:null,terrainEdgeCount:terrainEdges.length,completed,duelAge,duelPasses,duelBudget,duel:duel?{x:duel.x,y:duel.y,hp:duel.hp,max:duel.max,mode:duel.mode,timer:duel.timer,target:duel.target,vx:duel.vx,vy:duel.vy,downAge}:null,human:active,burner:burnerStatus(),pending,playerCover:playerCover?{...playerCover}:null,coverTargets:coverTargets(),world:{...world},camera:{...camera},boarding,boardSwitched,boardAge,carry,progress:step/(nav.route.length-1),routeStep:step,goal:boardingGoal,start:nav.start,facing,maze:{width:nav.width,height:nav.height,cell:nav.cell,sideScroll:!!prototype?.sideScroll,scrollSpeed:prototype?.scrollSpeed||0,lanes:prototype?.lanes||0},guards:api.enemies().filter(e=>e.stage4Kind==='humanGuard').map(e=>({id:e.humanPlan,x:e.x,y:e.y,wx:e.wx,wy:e.wy,hidden:e.hidden,hp:e.hp,red:e.red,commander:e.commander})),harborRects:duel?[]:old.harborRects,scene:active?'human-maze':duel?completed?'stage-complete':duel.hp<=0?'duel-victory':'char-duel':old.failed?'escape-failed':old.phase===3?'departure':old.started?'magellan-blockade':33+boardAge>=80?'dock-exit':'gundam-scroll'};}
+ return {...legacy,epilogueBgmGain:()=>duelOutro?duelOutro.phase==='voice'?Math.max(0,1-duelOutro.age/1.8):duelOutro.phase==='fade'?0:1:1,meleeLineClear:shotLineClear,guideBazooka,updateGuardGrenade,drawGuardGrenade,reset,activateBurner,burnerStatus,canToggleCover,toggleCover,coverBlocks,get playerHidden(){return !!playerCover&&coverAvailable();},get walkingMode(){return walkingMode();},update:tick,advanceBoarding,drawOverlay:drawFade,constrain,drawBackdrop:backdrop,drawEnemy,updateEnemy,filterDamage:damage,onKilled:killed,interceptShot:intercept,drawPlayer,drawHumanOption:drawOption,drawHumanHammer:drawHammer,snapshot,boundary:(wx,top)=>(active||duel)?(top?0:H):legacy.boundary(wx,top),drawBoss:()=>{if(duel)drawDuelBar();else if(!active)legacy.drawBoss();},get inBoarding(){return boarding>0;},get inBlockadeIntro(){return !active&&!duel&&legacy.inBlockadeIntro;},get magellanBgmFade(){return !active&&!duel&&legacy.magellanBgmFade;},get humanActive(){return active;},get usesTileMaze(){return !!prototype;},get facing(){return facing;},get pending(){return pending;},get routeScroll(){return active?0:legacyScroll;},get harborActive(){return (active||duel)?false:legacy.harborActive;},get zone(){return prototype&&active?(api.explorationTest?'ルナ2内部 / 探索試作':'ルナ2内部 / ガンダム搭乗へ'):active?'アムロ潜入 / 搭乗地点へ':duel?'ルナ2外 / シャアザク決闘':legacy.zone;},restoreHuman:()=>{if(active){resetBurner();const p=api.player();p.x=safe.x-camera.x;p.y=safe.y-camera.y;api.stopTarget(p);}},blocksEnemyBullet:(b,previous)=>{if(active)return (previous?!shotLineClear(previous,b):!shotPass(b.x+camera.x,b.y+camera.y))||tileCoverStopsBullet(previous,b)||(coverBlocks(b)&&Math.abs(b.x-api.player().x)<(b.w||0)/2+(b.r||0)+(api.hitRadius?.()||15)+20&&Math.abs(b.y-api.player().y)<(b.h||0)/2+(b.r||0)+(api.hitRadius?.()||15)+20);if(duel)return false;return b.y<=legacy.boundary(legacyScroll+b.x,true)||b.y>=legacy.boundary(legacyScroll+b.x,false)||legacy.snapshot().harborRects.some(r=>r.kind==='platform'&&b.x>r.x+12&&b.x<r.x+r.w-12&&b.y>r.y+8&&b.y<r.y+r.h-8);},passable:pass};
 };})();
