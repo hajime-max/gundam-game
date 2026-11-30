@@ -1303,8 +1303,8 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  function updateDuelOutro(dt){
   if(api.player().dying>0)return;const o=duelOutro;o.age+=dt;updateThrownHawk(dt);
   if(o.phase==='throw'){
-   if(o.age>=.42&&!o.released){o.released=true;const p=api.player(),x=duel.x+o.face*27,y=duel.y-5;thrownHawk={x,y,angle:Math.atan2(p.y-y,p.x-x),age:0,trail:[],dead:false};}
-   if(o.age>=1.12){o.phase='retreat';o.age=0;o.fromX=duel.x;o.fromY=duel.y;}
+   if(o.age>=.84&&!o.released){o.released=true;const p=api.player(),x=duel.x+o.face*27,y=duel.y-5;thrownHawk={x,y,angle:Math.atan2(p.y-y,p.x-x),age:0,trail:[],dead:false};}
+   if(o.age>=2.24){o.phase='retreat';o.age=0;o.fromX=duel.x;o.fromY=duel.y;}
   }else if(o.phase==='retreat'){
    const t=clamp(o.age/4.5,0,1),k=t*t*(3-2*t),ship=duelMusaiPose();duel.x=o.fromX+(ship.x-o.fromX)*k;duel.y=o.fromY+(ship.y-o.fromY)*k;
    if(t>=1){o.phase='voice';o.age=0;o.voice={};api.playDuelOutro?.();}
@@ -1314,7 +1314,7 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  }
  function drawDuelOutro(){
   const o=duelOutro;if(!o)return;
-  if(o.phase==='throw')drawDuelPose('duelCharThrow'+Math.min(7,Math.floor(o.age/ .14)),duel.x,duel.y,o.face>0);
+  if(o.phase==='throw')drawDuelPose('duelCharThrow'+Math.min(7,Math.floor(o.age/ .28)),duel.x,duel.y,o.face>0);
   else if(o.phase==='retreat'){const t=clamp(o.age/4.5,0,1);drawDuelPose('duelCharThrow7',duel.x,duel.y,false,1-clamp((t-.8)/.2,0,1),1-.86*t);}
   const h=thrownHawk;if(h&&!h.dead){ctx.save();ctx.strokeStyle='#ffb14299';ctx.lineWidth=2;ctx.beginPath();h.trail.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.translate(h.x,h.y);ctx.rotate(h.angle+h.age*18);sprite('duelThrownHawk',0,0,30);ctx.restore();}
  }
