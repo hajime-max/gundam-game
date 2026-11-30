@@ -39,7 +39,7 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch
  .game-frame:fullscreen .screen{flex:1;min-height:0;width:100%;height:auto;margin:0;aspect-ratio:auto}
 }
 
-.mobile-actions>div:first-child{margin-top:0}.burner-control{display:none!important}.stage4-active .burner-control{display:flex!important}
+.mobile-actions>div:first-child{margin-top:0}.burner-control{display:none!important}.stage4-active .burner-control,.stage6-active .burner-control{display:flex!important}
 
 #cover-control{position:absolute;right:16px;bottom:18px;z-index:3}
 #cover-control[hidden]{display:none}
