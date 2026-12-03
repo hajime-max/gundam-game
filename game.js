@@ -104,7 +104,7 @@ function updateStageSixLaunch(dt){
   if(!l.fallStarted){l.fallStarted=true;l.fallAudioAge=0;l.fallScene={};if(!muted)requestCharVoice('stage6AmuroFall');}
   l.fallAudioAge+=dt;const media=sfxPool.stage6AmuroFall?.[0],done=dialogueCueFinished(l.fallScene,'stage6AmuroFall',15.7,dt);const position=muted||!media||media.error||done?l.fallAudioAge:Number.isFinite(media.currentTime)?media.currentTime:0;l.fallAudioPosition=Math.max(l.fallAudioPosition||0,position);
   if(l.stage6Phase==='shoot'){l.age=2.2+l.phaseAge;const t=clamp(l.phaseAge/5.3,0,1),speed=1400*clamp(l.phaseAge/.3,0,1)*(1-clamp((l.phaseAge-5.3)/.5,0,1));launchBackdropSpeed=speed;launchBackdropOffset+=speed*dt;player.x=80+340*t*t;if(l.phaseAge>=5.8){l.stage6Phase='fall';l.phaseAge=0;l.age=8;}}
-  else {const u=clamp((l.fallAudioPosition-5.8)/(10.4-5.8),0,1);launchBackdropSpeed=0;player.x=420+140*(1-Math.exp(-u*3));player.y=H*.32+(stageSix.groundY-H*.32)*u*u;if(l.fallAudioPosition>=10.4){stageSix.finishStoryLanding();launch=null;player.inv=3;shake=7;keys.clear();releaseTouch();}}
+  else {const u=clamp((l.fallAudioPosition-5.8)/(14.1-5.8),0,1);launchBackdropSpeed=0;player.x=420+140*(1-Math.exp(-u*3));player.y=H*.32+(stageSix.groundY-H*.32)*u*u;if(l.fallAudioPosition>=14.1){stageSix.finishStoryLanding();launch=null;player.inv=3;shake=7;keys.clear();releaseTouch();}}
  }
  history=[{x:player.x,y:player.y}];
 }
@@ -160,10 +160,10 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const stars=Array.from({length:160},()=>({x:rand(0,W),y:rand(0,H),r:rand(.6,1.9),depth:rand(.1,.65)}));
 function tone(freq,duration=.08,type='square',volume=.025){if(muted||voiceRemaining>0)return;if(voiceRemaining>0)volume*=.08;try{audio??=window.GameSound?.context()||new(window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(35,freq*.4),audio.currentTime+duration);g.gain.setValueAtTime(volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration)}catch{}}
 const bgm=document.getElementById('bgm');
-const stageBgm={ground:'game-assets/audio/gundam-kidou-m7.mp4?v=346',space:'game-assets/audio/nagai-nemuri.mp4?v=346'};
+const stageBgm={ground:'game-assets/audio/gundam-kidou-m7.mp4?v=347',space:'game-assets/audio/nagai-nemuri.mp4?v=347'};
 let resultBgmActive=false,stage3CharMusicActive=false,magellanBgmGain=1;
 const stage3CharPreludeVolume=.80;
-const stage3CharMusicSource='game-assets/audio/gundam-in-peril-v185.mp4?v=346';
+const stage3CharMusicSource='game-assets/audio/gundam-in-peril-v185.mp4?v=347';
 const bufferedStage3CharMusic=window.GameSound?.create(stage3CharMusicSource);
 let stage3CharMusic=bufferedStage3CharMusic||(window.Audio?new window.Audio(stage3CharMusicSource):null);
 if(stage3CharMusic){stage3CharMusic.preload='none';stage3CharMusic.loop=true;}
@@ -171,7 +171,7 @@ function currentBgm(){return stage3CharMusicActive?stage3CharMusic:bgm;}
 function beginStage3CharMusic(){if(!stage3CharMusic||stage3CharMusicActive)return;stopBgm();stage3CharMusicActive=true;bgmBlocked=false;rewindMedia(stage3CharMusic);stage3CharMusic.volume=stage3CharPreludeVolume;}
 function endStage3CharMusic(){if(!stage3CharMusicActive)return;stopBgm();stage3CharMusicActive=false;bgmBlocked=false;}
 
-const resultBgmTracks=['game-assets/audio/result-affection.mp4?v=346','game-assets/audio/result-relief.mp4?v=346'];
+const resultBgmTracks=['game-assets/audio/result-affection.mp4?v=347','game-assets/audio/result-relief.mp4?v=347'];
 function selectStageBgm(){endStage3CharMusic();resultBgmActive=false;const source=groundStage||stageNumber===6?stageBgm.ground:stageBgm.space;if(!(bgm.src||'').endsWith(source))bgm.src=source;}
 const scriptedVoiceDurations={stage6AmuroFall:15.7,stage6AmuroHold:9.5,stage6AmuroLaunch:26.05,stage4AmuroCharIdentity:4.27,stage5DuelFinish:0.98,stage5DuelDefy:1.08,stage5DuelPilot:3.15,stage5DuelTime:1.13,stage5DuelCrown:4.62,stage5KomChargeDialogue:14.4,stage5KomPraise:1.35,stage5KomDeath:9.6,stage5CrownBackgroundOrder:14.58,stage5CapsuleAttackerDeath:14.65,stage5CapsuleRecovery:12.6,stage5CharSpareRetreat:2.23,stage5SecondMissileWave:10.23,stage5CapsuleMissiles:10,stage5CharAttackOrder:6.3,stage5DrenMissileOrder:11.7,stage5EarthDescent:21.45,stage5AfterReentry:47.8,stage5MiraiCountdown:17.4,stage5CharAfterCooling:17.7,stage5AmuroCooling:28,stage5CrownScream:4.85,stage5BrightReturn:3.54,stage5TellAmuro:31.9,stage5CrownFinal:27.95,stage5CharRecovery:11.5,stage4CharArrivalVoice:6.89,charStage3Voice:6.89,charStage3Retreat:12,charTauntAmai:.46,charTauntPilot:1.09,charTauntOsoi:.76,gademSupplyOrders:13.53,gademSupplyDelivered:1.68,gademChargeDialogue:18,charStopGadem:2.47,gademTooFar:1.67,gademDefeatDialogue:10,brightFallBack:5.37,charStage3Epilogue:28,magellanSortieVoice:9.85,magellanMainGunOrderVoice:12.78,magellanMainGunFireVoice:40.48,magellanDemolitionVoice:4.4,magellanWakkeinVoice:.87,magellanCharDialogueVoice:39,stage4BoardingVoice:5.73,stage4BoardingReplyVoice:7.62};
 const boardingVoices={order:'stage4BoardingVoice',reply:'stage4BoardingReplyVoice'};
@@ -180,7 +180,7 @@ const sfxFiles={stage6AmuroFall:'stage6-amuro-fall',stage6AmuroHold:'stage6-amur
 let lastRifleSound=-Infinity;
 let sfxUnlocked=false,voiceRemaining=0,voicePending=null,voiceEpoch=0,requestedVoiceMedia=null;
 function mixVoiceLevels(){for(const [name,pool] of Object.entries(sfxPool))for(const media of pool){if(media.volume===0)continue;const volume=name==='titleStart'?.9:name==='materialPickup'?.55:(name==='breachVoice'||name==='denimFuryVoice'||name==='geneJumpVoice'||name==='denimReactionVoice'||name==='geneDeathVoice'||name==='geneTauntVoice'||name==='geneRallyVoice'||name==='temVoice'||name==='denimVoice'||name==='geneVoice'||name==='charVoice'||scriptedVoiceDurations[name]||(name==='amuroVoice'||name==='amuroGroundVoice')||name.startsWith('equipVoice'))?1:name==='geneExplosion'?.8:name==='charRushImpact'?(voiceRemaining>0?.32:.5):voiceRemaining>0?(name==='charMove'?.05:.08):(name==='charMove'?.65:name==='scoreCounter'?.6:name==='vulcanShot'?.22:name==='rifleShot'?.28:name==='saberSwing'?.5:.9);if(media.volume!==volume)media.volume=volume;}}
-if(window.Audio)for(const [name,file] of Object.entries(sfxFiles))sfxPool[name]=Array.from({length:(scriptedVoiceDurations[name]||name==='geneVoice'||name==='denimVoice'||name==='temVoice'||name==='geneRallyVoice'||name==='geneTauntVoice'||name==='geneDeathVoice'||name==='denimReactionVoice'||name==='geneJumpVoice'||name==='breachVoice'||name==='denimFuryVoice'||name==='geneExplosion')?1:3},()=>{const src='game-assets/audio/'+file+(file.endsWith('.mp4')?'':'.wav')+'?v=346',spoken=name.endsWith('Voice')||name.startsWith('equipVoice')||scriptedVoiceDurations[name],media=(spoken?window.GameSound?.createVoice?.(src,{clean:name.startsWith('magellan')}):null)||window.GameSound?.create(src)||new window.Audio(src);media.preload='none';return media;});
+if(window.Audio)for(const [name,file] of Object.entries(sfxFiles))sfxPool[name]=Array.from({length:(scriptedVoiceDurations[name]||name==='geneVoice'||name==='denimVoice'||name==='temVoice'||name==='geneRallyVoice'||name==='geneTauntVoice'||name==='geneDeathVoice'||name==='denimReactionVoice'||name==='geneJumpVoice'||name==='breachVoice'||name==='denimFuryVoice'||name==='geneExplosion')?1:3},()=>{const src='game-assets/audio/'+file+(file.endsWith('.mp4')?'':'.wav')+'?v=347',spoken=name.endsWith('Voice')||name.startsWith('equipVoice')||scriptedVoiceDurations[name],media=(spoken?window.GameSound?.createVoice?.(src,{clean:name.startsWith('magellan')}):null)||window.GameSound?.create(src)||new window.Audio(src);media.preload='none';return media;});
 function rewindMedia(media){try{media.currentTime=0;}catch{ /* Some mobile browsers reject seeks before metadata is available. */ }}
 function resetSoundPlayback(){magellanBgmGain=1;requestedVoiceMedia=null;lastRifleSound=-Infinity;voiceEpoch++;voicePending=null;voiceRemaining=0;charMoveActive=false;for(const pool of Object.values(sfxPool))for(const media of pool){media.pause();rewindMedia(media);media.volume=.9;}}
 function startSoundMedia(media){media.muted=false;return media.play();}
@@ -245,7 +245,7 @@ function luna2ArtTasks(){
  images.luna2Tiles={};
  return maze.tileIds.map(id=>async()=>{
   const im=new Image();
-  im.src='game-assets/backgrounds/stage4/luna2-tile-'+id+'-open.png?v=346';
+  im.src='game-assets/backgrounds/stage4/luna2-tile-'+id+'-open.png?v=347';
   await decodeImage(im);
   const sample=document.createElement('canvas');
   sample.width=maze.tileCols;sample.height=maze.tileRows;
@@ -378,7 +378,7 @@ function stopIntermission(){intermissionEpoch++;intermissionActive=false;$('inte
 function playIntermission(){if(!intermissionActive||document.hidden)return;const epoch=intermissionEpoch;$('eyecatch-resume').style.display='none';try{const playback=$('eyecatch-video').play();playback?.catch(()=>{if(intermissionActive&&epoch===intermissionEpoch)$('eyecatch-resume').style.display='block';});}catch{if(intermissionActive)$('eyecatch-resume').style.display='block';}}
 function beginIntermission(){if(intermissionActive||(state!=='clear'&&!(state==='paused'&&pausedFrom==='clear')))return;stopAllAudio();window.resultCounterSound(false);$('arcade-results').style.display='none';$('arcade-results').src='about:blank';$('overlay').style.display='none';keys.clear();releaseTouch();intermissionActive=true;intermissionEpoch++;state='intermission';$('eyecatch-video').style.visibility='hidden';rewindMedia($('eyecatch-video'));$('eyecatch-video').volume=1;$('intermission').style.display='flex';$('eyecatch-video').style.visibility='visible';$('eyecatch-resume').textContent='タップして再生';$('eyecatch-resume').onclick=playIntermission;playIntermission();}
 function finishIntermission(){if(!intermissionActive)return;stopIntermission();state='clear';if(stageNumber<6)nextStage();else reset();render();}
-$('eyecatch-video').src='game-assets/video/gundam-eyecatch.mp4?v=346';
+$('eyecatch-video').src='game-assets/video/gundam-eyecatch.mp4?v=347';
 $('eyecatch-video').onended=finishIntermission;
 $('eyecatch-video').onerror=()=>{if(intermissionActive){$('eyecatch-resume').textContent='次へ進む';$('eyecatch-resume').style.display='block';$('eyecatch-resume').onclick=finishIntermission;}};
 function nextStage(){if((state!=='clear'&&!(state==='paused'&&pausedFrom==='clear'))||stageNumber>=6)return;const equipment={speed:player.speed,missile:player.missile,double:player.double,laser:player.laser,options:player.options,evolved:player.evolved,shield:player.shield,rapid:player.rapid,spread:player.spread,hammer:player.hammer,javelin:player.javelin,javelinVertical:!!player.javelinVertical,hp:player.hp,equipmentHistory:(player.equipmentHistory||[]).map(entry=>({...entry,before:{...entry.before}}))},previousScore=score,previousLives=lives;stageNumber++;groundStage=null;images.battlefield=images.spaceBattlefield;reset(false,true);Object.assign(player,equipment);score=previousScore;lives=previousLives;hud();}
