@@ -1,7 +1,9 @@
 (function(root){
 'use strict';
-let shared=null,voiceOutput=null,cleanVoiceOutput=null;const buffers=new Map();
+let shared=null,voiceOutput=null,cleanVoiceOutput=null,mixOutput=null,mixGain=null,mixCompressor=null,safeMix=false;const buffers=new Map();
 function context(){if(!shared){const C=root.AudioContext||root.webkitAudioContext;if(!C)return null;shared=new C();}return shared;}
+function configureMix(){if(!mixGain)return;mixGain.gain.value=safeMix?.72:1;if(mixCompressor){mixCompressor.threshold.value=safeMix?-3:0;mixCompressor.knee.value=0;mixCompressor.ratio.value=safeMix?12:1;mixCompressor.attack.value=safeMix?0:.003;mixCompressor.release.value=.15;}}
+function mixBus(c){if(mixOutput)return mixOutput;mixGain=c.createGain();if(c.createDynamicsCompressor){mixCompressor=c.createDynamicsCompressor();mixCompressor.connect(mixGain);mixOutput=mixCompressor;}else mixOutput=mixGain;mixGain.connect(c.destination);configureMix();return mixOutput;}
 function voiceBus(c){
  if(voiceOutput)return voiceOutput;
  // Boost quiet dialogue and soften peaks before they reach the output.
@@ -13,13 +15,13 @@ function voiceBus(c){
  }
  voiceOutput=c.createWaveShaper();
  voiceOutput.curve=curve;
- voiceOutput.connect(c.destination);
+ voiceOutput.connect(mixBus(c));
  return voiceOutput;
 }
 function cleanVoiceBus(c){
  if(cleanVoiceOutput)return cleanVoiceOutput;
  // Magellan clips are already mastered: preserve their waveform, with output headroom.
- cleanVoiceOutput=c.createGain();cleanVoiceOutput.gain.value=.9;cleanVoiceOutput.connect(c.destination);return cleanVoiceOutput;
+ cleanVoiceOutput=c.createGain();cleanVoiceOutput.gain.value=.9;cleanVoiceOutput.connect(mixBus(c));return cleanVoiceOutput;
 }
 function decode(src){if(buffers.has(src))return buffers.get(src);const promise=(async()=>{const c=context(),response=await fetch(src);if(!response.ok)throw Error('Audio HTTP '+response.status);const bytes=await response.arrayBuffer();return await new Promise((resolve,reject)=>{const result=c.decodeAudioData(bytes,resolve,reject);result?.then?.(resolve,reject);});})();buffers.set(src,promise);promise.catch(()=>buffers.delete(src));return promise;}
 class BufferedAudio{
@@ -30,13 +32,14 @@ class BufferedAudio{
  get duration(){return this._buffer?.duration??NaN;}get paused(){return !this._source;}
  get currentTime(){const t=this._offset+(this._source?Math.max(0,context().currentTime-this._start):0);return this._buffer?(this._loop?t%this.duration:Math.min(t,this.duration)):t;}
  set currentTime(value){if(!Number.isFinite(+value)||+value<0)return;const wasPlaying=!this.paused;this.pause();this._offset=this._buffer?Math.min(+value,this.duration):+value;this.ended=false;if(wasPlaying)this.play().catch(()=>{});}
- get volume(){return this._volume;}set volume(value){this._volume=Math.max(0,Math.min(1,+value||0));this._mix();}
+ get volume(){return this._volume;}set volume(value){const next=Math.max(0,Math.min(1,+value||0));if(next===this._volume)return;this._volume=next;this._mix();}
  get muted(){return this._muted;}set muted(value){this._muted=!!value;this._mix();}
  get loop(){return this._loop;}set loop(value){this._loop=!!value;if(this._source)this._source.loop=this._loop;}
- _mix(){if(this._gain)this._gain.gain.value=this._muted?0:this._volume;}
+ _mix(){if(!this._gain)return;const gain=this._gain.gain,value=this._muted?0:this._volume;if(this._gain._volumeApplied&&gain.setTargetAtTime){const t=context().currentTime;gain.cancelScheduledValues(t);gain.setTargetAtTime(value,t,.015);}else gain.value=value;this._gain._volumeApplied=true;}
  load(){const src=this.src;decode(src).then(b=>{if(this.src===src){this._buffer=b;this.error=null;}}).catch(e=>{this.error=e;});}
- play(){if(this._source)return Promise.resolve();if(this._pending)return this._pending;const token=++this._token,src=this.src;this.error=null;this.ended=false;const task=(async()=>{try{const c=context();await c.resume();const b=await decode(src);if(this._token!==token||this.src!==src)return;if(c.state==='suspended')throw Object.assign(Error('Audio context suspended'),{name:'NotAllowedError'});this._buffer=b;if(this._offset>=b.duration)this._offset=0;const source=c.createBufferSource(),gain=c.createGain();source.buffer=b;source.loop=this._loop;source.connect(gain);gain.connect(this._voice?(this._cleanVoice?cleanVoiceBus(c):voiceBus(c)):c.destination);this._source=source;this._gain=gain;this._start=c.currentTime;this._mix();source.onended=()=>{if(this._source!==source)return;this._source=null;this._gain=null;this._offset=b.duration;this.ended=true;source.disconnect();gain.disconnect();this._emit('ended');};source.start(0,this._offset);}catch(e){if(this._token===token){this.error=e;this._emit('error');}throw e;}})();this._pending=task;task.then(()=>{if(this._pending===task)this._pending=null;},()=>{if(this._pending===task)this._pending=null;});return task;}
+ play(){if(this._source)return Promise.resolve();if(this._pending)return this._pending;const token=++this._token,src=this.src;this.error=null;this.ended=false;const task=(async()=>{try{const c=context();await c.resume();const b=await decode(src);if(this._token!==token||this.src!==src)return;if(c.state==='suspended')throw Object.assign(Error('Audio context suspended'),{name:'NotAllowedError'});this._buffer=b;if(this._offset>=b.duration)this._offset=0;const source=c.createBufferSource(),gain=c.createGain();source.buffer=b;source.loop=this._loop;source.connect(gain);gain.connect(this._voice?(this._cleanVoice?cleanVoiceBus(c):voiceBus(c)):mixBus(c));this._source=source;this._gain=gain;this._start=c.currentTime;this._mix();source.onended=()=>{if(this._source!==source)return;this._source=null;this._gain=null;this._offset=b.duration;this.ended=true;source.disconnect();gain.disconnect();this._emit('ended');};source.start(0,this._offset);}catch(e){if(this._token===token){this.error=e;this._emit('error');}throw e;}})();this._pending=task;task.then(()=>{if(this._pending===task)this._pending=null;},()=>{if(this._pending===task)this._pending=null;});return task;}
  pause(){const offset=this.currentTime;this._token++;this._pending=null;if(this._source){const source=this._source,gain=this._gain;this._source=null;this._gain=null;source.onended=null;try{source.stop();}catch{}source.disconnect();gain?.disconnect();}this._offset=offset;}
 }
-root.GameSound={context,unlock(){const c=context();return c?c.resume():Promise.resolve();},create(src){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src):new root.Audio(src);},createVoice(src,options={}){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src,true,!!options.clean):new root.Audio(src);}};
+root.GameSound={context,setMixSafety(enabled){safeMix=!!enabled;configureMix();},unlock(){const c=context();return c?c.resume():Promise.resolve();},create(src){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src):new root.Audio(src);},createVoice(src,options={}){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src,true,!!options.clean):new root.Audio(src);}};
 })(window);
+
