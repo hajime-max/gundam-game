@@ -4,6 +4,13 @@ window.createStageThree=function(api){
  const postCharDuration=60,postCharWaveTimes=[0,6,12,18,24,30,36,42,48];
  let charMusicAt=null,charExitTime=null,postCharWaves=0;
  let rocks=0,waves=0,bossStarted=false,ship=null,old=null,groups=[],charStarted=false,battleAge=0;
+ // Keep ship, old and the cyclic formation members in the same save graph as enemies and boss.
+ function saveState(){
+  return {charMusicAt,charExitTime,postCharWaves,rocks,waves,bossStarted,ship,old,groups,charStarted,battleAge};
+ }
+ function loadState(s){
+  ({charMusicAt,charExitTime,postCharWaves,rocks,waves,bossStarted,ship,old,groups,charStarted,battleAge}=s);
+ }
  function reset(){charMusicAt=charExitTime=null;postCharWaves=0;rocks=waves=0;bossStarted=false;ship=old=null;groups=[];charStarted=false;battleAge=0;}
  function entity(kind,x,y,hp,size,extra={}){const e={type:kind==='old'?'zaku':kind,x,y,hp,max:hp,size,age:0,shot:2,stage3Kind:kind,...extra};add(e);return e;}
  const partDefs=[
@@ -695,5 +702,5 @@ window.createStageThree=function(api){
   }
   ctx.restore();
  }
- return {drawBackdrop,drawDebris,drawFade,epilogueBgmGain,playerEvacuating,inTransfer,filterDamage,charVulnerable,charDamage,beginChar,planCharRush:planRush,charArt,reset,update,updateMissile,updateChar,drawCharCue,updateEnemy,onKilled,interceptShot,constrain,drawEnemy,drawBoss,get bossStarted(){return bossStarted;}};
+ return {drawBackdrop,drawDebris,drawFade,epilogueBgmGain,playerEvacuating,inTransfer,filterDamage,charVulnerable,charDamage,beginChar,planCharRush:planRush,charArt,reset,update,updateMissile,updateChar,drawCharCue,updateEnemy,onKilled,interceptShot,constrain,drawEnemy,drawBoss,saveState,loadState,get bossStarted(){return bossStarted;}};
 };

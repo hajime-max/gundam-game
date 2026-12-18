@@ -4,14 +4,56 @@ window.createGroundBossIntro = function({canvas,ctx,width:W,height:H,images,back
   const voice=window.GameSound?.createVoice?.()||window.GameSound?.create()||new Audio();
   voice.preload='none';voice.src='game-assets/audio/ground-boss-dialogue.wav?v=139';voice.volume=1;
   const shot=document.createElement('canvas');shot.width=W;shot.height=H;
-  let active=false,done=false,phase='in',age=0,talk=0,pending=false,retry=0,epoch=0;
+  let active=false,done=false,phase='in',age=0,talk=0,pending=false,retry=0,epoch=0,seekPending=false;
   const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
   function pause(){epoch++;pending=false;voice.pause();}
-  function reset(){pause();try{voice.currentTime=0;}catch{}active=false;done=false;age=talk=retry=0;phase='in';}
+  function reset(){pause();try{voice.currentTime=0;}catch{}active=false;done=false;seekPending=false;age=talk=retry=0;phase='in';}
   function prime(){}
   function start(){voice.muted=false;shot.getContext('2d').drawImage(canvas,0,0);active=true;phase='in';age=talk=0;}
+  function saveState(){
+    // During muted playback the scene clock advances independently of the audio.
+    const position=active&&phase==='talk'&&!voice.paused&&!seekPending?voice.currentTime:talk;
+    return {active,done,phase,age,talk:Number.isFinite(position)?position:talk,retry};
+  }
+  function seekDialogue(){
+    try{voice.currentTime=talk;}catch{}
+    // Native audio may not accept a seek until its metadata arrives.
+    seekPending=!Number.isFinite(voice.currentTime)||Math.abs(voice.currentTime-talk)>.2;
+    voice.muted=seekPending;
+  }
+  function loadState(s,drawPrevious){
+    reset();
+    if(!s)return;
+    done=!!s.done;
+    if(!done&&s.active){
+      // Rebuild the frozen side of the pan without persisting a full canvas.
+      if(drawPrevious)drawPrevious();else background();
+      start();
+    }
+    if(s.phase==='talk'||s.phase==='out')phase=s.phase;
+    age=Number.isFinite(s.age)?Math.max(0,s.age):0;
+    talk=Number.isFinite(s.talk)?Math.max(0,Math.min(34.4,s.talk)):0;
+    retry=Number.isFinite(s.retry)?Math.max(0,Math.min(.5,s.retry)):0;
+    if(active&&phase==='talk')seekDialogue();
+  }
   function play(){if(pending||!voice.paused||retry>0)return;pending=true;const token=epoch;voice.volume=1;let playback;try{playback=voice.play();}catch{pending=false;retry=.5;return;}Promise.resolve(playback).then(()=>{if(token===epoch)pending=false;}).catch(()=>{if(token===epoch){pending=false;retry=.5;}});}
-  function update(dt,muted){retry=Math.max(0,retry-dt);if(phase==='in'){age+=dt;if(age>=1.5){phase='talk';age=0;}return;}if(phase==='talk'){if(muted){pause();talk+=dt;}else if(voice.error){talk+=dt;}else{if(Math.abs(voice.currentTime-talk)>.2){try{voice.currentTime=talk;}catch{}}play();talk=voice.currentTime;}if(talk>=34.4-.03||voice.ended){pause();phase='out';age=0;}return;}age+=dt;if(age>=1.5){active=false;done=true;}}
+  function update(dt,muted){
+    retry=Math.max(0,retry-dt);
+    if(phase==='in'){age+=dt;if(age>=1.5){phase='talk';age=0;}return;}
+    if(phase==='talk'){
+      if(muted){pause();talk+=dt;}
+      else if(voice.error){talk+=dt;}
+      else{
+        if(seekPending)seekDialogue();
+        else if(Math.abs(voice.currentTime-talk)>.2){try{voice.currentTime=talk;}catch{}}
+        play();
+        if(!seekPending)talk=voice.currentTime;
+      }
+      if(talk>=34.4-.03||voice.ended){pause();phase='out';age=0;}
+      return;
+    }
+    age+=dt;if(age>=1.5){active=false;done=true;}
+  }
   function suit(key,x,y,height){const a=images[key];if(!a)return;const w=height*a.sw/a.sh;ctx.imageSmoothingEnabled=false;ctx.drawImage(a.im,a.sx,a.sy,a.sw,a.sh,x-w/2,y-height/2,w,height);}
   function person(x,y,speaker,gesture,boarding=0,facing=1){if(boarding>=1)return;ctx.save();ctx.translate(x,y);ctx.scale(facing*.88,.88);ctx.globalAlpha=boarding>.82?(1-boarding)/.18:1;ctx.lineJoin='round';
     const shape=(points,fill)=>{ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#19272a';ctx.lineWidth=1.2;ctx.stroke();};
@@ -40,5 +82,5 @@ window.createGroundBossIntro = function({canvas,ctx,width:W,height:H,images,back
     boardingPilot(W*.35,floor,8,denim);boardingPilot(geneX,floor,3.5,gene,-1);
     ctx.textAlign='center';ctx.font='bold 15px sans-serif';ctx.fillStyle='#e7e4ca';ctx.fillText('デニム',W*.35+38,floor+54);ctx.fillStyle='#f4d28f';if(geneX>0)ctx.fillText('ジーン',geneX-43,floor+54);
     ctx.fillStyle='#02090dbb';ctx.fillRect(0,0,W,48);ctx.fillRect(0,H-48,W,48);ctx.fillStyle='#e3e8da';ctx.font='16px sans-serif';ctx.fillText('敵モビルスーツ部隊',W/2,31);if(phase==='talk'&&voice.paused&&!voice.error)ctx.fillText('音声を再開するには画面をタップ',W/2,H-19);ctx.restore();}
-  return {get active(){return active;},get done(){return done;},get talking(){return active&&phase==='talk';},start,update,draw,pause,reset,prime};
+  return {get active(){return active;},get done(){return done;},get talking(){return active&&phase==='talk';},start,update,draw,pause,reset,prime,saveState,loadState};
 };

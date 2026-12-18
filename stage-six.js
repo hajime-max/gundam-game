@@ -265,7 +265,28 @@ root.createStageSix=function(api){
  const ratio=recover?1-status.remaining/status.total:waiting?0:status.remaining/status.total,color=recover?'#fff544':warning?'#ff51b9':'#9dff39';
  ctx.fillStyle='#031321ed';ctx.fillRect(18,57,252,47);ctx.fillStyle=color;ctx.font='bold 13px monospace';ctx.textAlign='left';ctx.fillText(waiting?'VERNIER / 地上に戻って回復':recover?'VERNIER / 回復中':status.phase==='active'?'VERNIER / 噴射中':'VERNIER / Bで噴射',28,74);ctx.fillText(status.remaining.toFixed(1)+'s',207,74);ctx.fillStyle='#263d4c';ctx.fillRect(28,83,230,9);ctx.fillStyle=color;ctx.fillRect(28,83,230*clamp(ratio,0,1),9);
 ctx.font='bold 16px sans-serif';ctx.textAlign='right';ctx.fillStyle='#082236d9';ctx.fillRect(W-250,20,225,35);ctx.fillStyle='#fff4c9';ctx.fillText('荒野突破まで '+Math.ceil(Math.max(0,DURATION-age))+'秒',W-38,44);if(finale?.phase==='fade'){ctx.fillStyle='rgba(0,0,0,'+clamp(finale.phaseAge/5.5,0,1)+')';ctx.fillRect(0,0,W,H);}ctx.restore();}
+ // finale.target と remains 内の機体は同じオブジェクトのまま保存する。
+ function saveState(){
+  return {
+   age,phase,completed,lastDt,stats,
+   tankClock,doppClock,zakuClock,rockClock,tankCount,rocks,formationIndex,
+   cameraLift,coastAge,groundBlasts,escort,gaw,gawVisits,
+   burnerPhase,burnerTime,burnAge,fallVelocity,grounded,flightMix,liftRemaining,normalAirborne,
+   rageMode,currentBattleVoice,randomVoiceClock,lastRandomVoice,randomVoiceSlots,once158Slot,played158,
+   battleVoiceFirst,battleVoiceMid,battleVoiceQueue,remains,finale,finaleWarmed
+  };
+ }
+ function loadState(s){
+  ({
+   age,phase,completed,lastDt,stats,
+   tankClock,doppClock,zakuClock,rockClock,tankCount,rocks,formationIndex,
+   cameraLift,coastAge,groundBlasts,escort,gaw,gawVisits,
+   burnerPhase,burnerTime,burnAge,fallVelocity,grounded,flightMix,liftRemaining,normalAirborne,
+   rageMode,currentBattleVoice,randomVoiceClock,lastRandomVoice,randomVoiceSlots,once158Slot,played158,
+   battleVoiceFirst,battleVoiceMid,battleVoiceQueue,remains,finale,finaleWarmed
+  }=s);
+ }
  reset();
- return {get inFinale(){return !!finale;},updateFinale,reset,beginCoast,finishStoryLanding,drawLaunchTank,launchTankPose,drawSupport,update,updateEnemy,onKilled,updateMissile,updateShell,constrain,drawBackdrop,drawEnemy,drawPlayer,drawOverlay,activateBurner,burnerStatus,applyGravity,get groundY(){return FLOOR+cameraLift-height()/2;},get walkingMode(){return burnerPhase!=='active'&&grounded;},get fallingMode(){return burnerPhase!=='active'&&!grounded;},get groundTop(){return GROUND_TOP+cameraLift+height()/2;},restorePlayer(){setCameraLift(0);resetBurner();api.player().y=FLOOR-height()/2;},snapshot:()=>({age,phase,finale:finale?{phase:finale.phase,age:finale.age,phaseAge:finale.phaseAge,attackAge:finale.attackAge,target:{...finale.target}}:null,remains:remains.map(r=>({...r})),rageMode,battleVoice:currentBattleVoice?.name||null,randomVoiceClock,escort:escort?{...escort}:null,gaw:gaw?{...gaw}:null,gawVisits,seconds:DURATION,remaining:Math.max(0,DURATION-age),completed,camera:{lift:cameraLift,worldTop:-cameraLift,maxLift:MAX_CAMERA_LIFT},playerWorldY:api.player().y-cameraLift,groundArea:{top:GROUND_TOP+cameraLift+height()/2,bottom:FLOOR+cameraLift-height()/2},burner:burnerStatus(),flightMix,grounded,rocks:rocks.map(r=>({...r})),stats:{...stats}}),get zone(){return phase==='exit'?'荒野突破':'荒野 / 地上・上空からの銃撃';}};
+ return {saveState,loadState,get inFinale(){return !!finale;},updateFinale,reset,beginCoast,finishStoryLanding,drawLaunchTank,launchTankPose,drawSupport,update,updateEnemy,onKilled,updateMissile,updateShell,constrain,drawBackdrop,drawEnemy,drawPlayer,drawOverlay,activateBurner,burnerStatus,applyGravity,get groundY(){return FLOOR+cameraLift-height()/2;},get walkingMode(){return burnerPhase!=='active'&&grounded;},get fallingMode(){return burnerPhase!=='active'&&!grounded;},get groundTop(){return GROUND_TOP+cameraLift+height()/2;},restorePlayer(){setCameraLift(0);resetBurner();api.player().y=FLOOR-height()/2;},snapshot:()=>({age,phase,finale:finale?{phase:finale.phase,age:finale.age,phaseAge:finale.phaseAge,attackAge:finale.attackAge,target:{...finale.target}}:null,remains:remains.map(r=>({...r})),rageMode,battleVoice:currentBattleVoice?.name||null,randomVoiceClock,escort:escort?{...escort}:null,gaw:gaw?{...gaw}:null,gawVisits,seconds:DURATION,remaining:Math.max(0,DURATION-age),completed,camera:{lift:cameraLift,worldTop:-cameraLift,maxLift:MAX_CAMERA_LIFT},playerWorldY:api.player().y-cameraLift,groundArea:{top:GROUND_TOP+cameraLift+height()/2,bottom:FLOOR+cameraLift-height()/2},burner:burnerStatus(),flightMix,grounded,rocks:rocks.map(r=>({...r})),stats:{...stats}}),get zone(){return phase==='exit'?'荒野突破':'荒野 / 地上・上空からの銃撃';}};
 };
 })(window);

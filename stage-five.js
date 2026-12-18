@@ -41,6 +41,20 @@ root.createStageFive=function(api){
  const names={escort:'カプセル護衛',waves:'ムサイ援護ミサイル',char:'シャア / バズーカ爆風',retreat:'シャア撤退',reentryPrep:'クラウン / 大気圏突入準備',lastZaku:'突入直前 / 最後のザク',burnup:'ザク燃焼',descent:'大気圏突入',cooling:'冷却膜展開',breakthrough:'大気圏突破中',blueSky:'大気圏突破',landing:'ホワイトベースへ着艦',finish:'地球降下'};
  let phase,age,total,waveClock,missileClock,rockClock,ace,lastZaku,pod,hazards,projectiles,rocks;
  let budget,completed,notice,noticeUntil,entryAge,gritClock,coolingCue,landingY,landingDeckY,landingFuel,fuelDrops,fuelClock,earthCue,finishFade,skyShipStart,landingShipStart,skyAge,shipCoolingTime,arrivalClock,capsuleClock,earlyChar,earlyCue,capsuleResponse,missileWaves,wingDeath,earlyWings,crownScene,komScene;
+ // Store the actual actors, projectiles and cue progress, including enemies removed from view.
+ // Calling enter() on restoration would reissue voices and rewards and replace the current boss.
+ function saveState(){
+  return {phase,age,total,waveClock,missileClock,rockClock,ace,lastZaku,pod,hazards,projectiles,rocks,
+   budget,completed,notice,noticeUntil,entryAge,gritClock,coolingCue,landingY,landingDeckY,landingFuel,
+   fuelDrops,fuelClock,earthCue,finishFade,skyShipStart,landingShipStart,skyAge,shipCoolingTime,arrivalClock,
+   capsuleClock,earlyChar,earlyCue,capsuleResponse,missileWaves,wingDeath,earlyWings,crownScene,komScene};
+ }
+ function loadState(s){
+  ({phase,age,total,waveClock,missileClock,rockClock,ace,lastZaku,pod,hazards,projectiles,rocks,
+   budget,completed,notice,noticeUntil,entryAge,gritClock,coolingCue,landingY,landingDeckY,landingFuel,
+   fuelDrops,fuelClock,earthCue,finishFade,skyShipStart,landingShipStart,skyAge,shipCoolingTime,arrivalClock,
+   capsuleClock,earlyChar,earlyCue,capsuleResponse,missileWaves,wingDeath,earlyWings,crownScene,komScene}=s);
+ }
  function reset(bossOnly=false){
   phase=bossOnly?'char':'escort';age=total=0;waveClock=missileClock=rockClock=0;
   ace=lastZaku=null;pod={x:-90,y:H*.56,hp:10,max:10,failed:false};
@@ -628,6 +642,7 @@ root.createStageFive=function(api){
  }
  reset();
  return {get horizontalOnly(){return phase==='landing';},reset,hitCapsuleBullet,advanceArrival,finishLaunch:()=>{arrivalClock=0;},update,updateEnemy,filterDamage,onKilled,intercept,drawBackdrop,drawEnemy,drawPlayer,drawOverlay,entryMotion,applyGravity,
+  saveState,loadState,
   get playerHidden(){return phase==='finish';},
   get weaponBlocked(){return ['retreat','blueSky','landing','finish'].includes(phase);},
   get zone(){return names[phase];},

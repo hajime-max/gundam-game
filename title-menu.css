@@ -12,3 +12,17 @@
 
 #title-menu.title-starting #title-start{color:transparent;background:#fff3a02b;border-color:#fff2a3;text-shadow:none;box-shadow:0 0 24px #ffd34d;animation:title-confirm-flash .18s steps(2,end) infinite;font-weight:bold;font-size:clamp(10px,2.2vw,32px)}
 @keyframes title-confirm-flash{50%{color:transparent;text-shadow:none;background:transparent;border-color:transparent;box-shadow:none}}
+
+/* Title lettering sits inside the supplied illustration. Continue occupies the next free row. */
+.title-stage{container-type:inline-size}
+#title-continue,#title-test-continue{display:flex;align-items:flex-start;flex-direction:column;justify-content:center;left:12.5%;width:23%;padding-left:.7%;top:75.6%;height:11%;color:#9aefff;font:bold clamp(11px,2.18cqw,32px)/1 "Consolas",monospace;letter-spacing:.14em;text-shadow:2px 2px #091433}
+#title-continue small{font:600 clamp(9px,1.36cqw,18px)/1.35 monospace;letter-spacing:.06em;color:#ffcc6a;white-space:pre}
+#title-continue:disabled{color:#858c9f;cursor:default;background:none;border-color:transparent;box-shadow:none}
+#title-test-continue{top:86.8%;height:7.5%;font-size:clamp(10px,1.5cqw,22px);color:#ffcc6a}
+#title-continue:not(:disabled)::before{content:"";position:absolute;left:-7%;top:22%;border:.65cqw solid transparent;border-left:1.08cqw solid #ffbe44}
+@media(orientation:portrait){
+ #title-continue,#title-test-continue{width:100%;min-height:48px;padding:6px;align-items:center;justify-content:center;font-size:16px}
+ #title-continue:not(:disabled)::before{display:none}
+ #title-continue small{font-size:11px}
+ #title-continue:disabled{border-color:#26394a}
+}

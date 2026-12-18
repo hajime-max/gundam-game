@@ -31,7 +31,20 @@ function create(storage,{vulcanMix=0}={}){
  try{const s=JSON.parse(storage.getItem(key));if(s?.version===1){saved.bank=Number.isSafeInteger(s.bank)&&s.bank>=0?s.bank:0;for(const [k,d]of Object.entries(defs))if(!d.runOnly)saved.levels[k]=Number.isInteger(s.levels?.[k])?Math.max(0,Math.min(d.cost.length,s.levels[k])):0;const migrated=migrateOrder(s.order);if(migrated)saved.order=migrated;}}catch{}
  const persist=()=>{try{storage.setItem(key,JSON.stringify(saved));saveError='';return true;}catch{saveError='保存できません。ブラウザの保存許可を確認してください。';return false;}};
  const level=k=>Math.max(saved.levels[k]||0,temporary[k]||0);
+ const validLevels=levels=>levels&&typeof levels==='object'&&!Array.isArray(levels)&&Object.entries(levels).every(([k,n])=>Object.hasOwn(defs,k)&&Number.isInteger(n)&&n>=0&&n<=defs[k].cost.length);
  return {defs,labels,defaultOrder:order,level,selected(k){return Math.min(settings[k]??level(k),level(k));},select(k,n){if(!defs[k]||!Number.isInteger(n)||n<0||n>level(k))return false;settings[k]=n;return true;},
+ saveState(){return {saved,temporary,temporaryOrder,settings,pending,settled};},
+ loadState(s,{restorePermanent=false}={}){
+   if(!s)return;
+   // Only developer runs use a disposable account. A normal save must never
+   // roll back the current material balance, purchases or permanent order.
+   if(restorePermanent&&s.saved?.version===1&&Number.isSafeInteger(s.saved.bank)&&s.saved.bank>=0&&validLevels(s.saved.levels)&&validOrder(s.saved.order))saved=s.saved;
+   temporary=validLevels(s.temporary)?s.temporary:{};
+   temporaryOrder=migrateOrder(s.temporaryOrder);
+   settings=validLevels(s.settings)?s.settings:{};
+   settled=s.settled===true;
+   pending=!settled&&Number.isSafeInteger(s.pending)&&s.pending>0?s.pending:0;
+ },
  get bank(){return saved.bank;},get pending(){return pending;},get saveError(){return saveError;},get order(){return [...(temporaryOrder||saved.order)];},get settled(){return settled;},
  info(k,mode){const n=mode==='permanent'?(saved.levels[k]||0):level(k),d=defs[k];return {level:n,effective:level(k),max:d.cost.length,cost:n<d.cost.length?d.cost[n]*(mode==='permanent'?3:1):null};},
  collect(n){if(!settled&&Number.isSafeInteger(n)&&n>0)pending+=n;},

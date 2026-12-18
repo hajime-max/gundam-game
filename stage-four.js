@@ -32,6 +32,18 @@ window.createStageFour=function(api){
  let hullParts=[],shipBoss=null,bossAge=0,remaining=BOSS_SECONDS,damageBudget=4,failed=false,bossZakuWave=0,bossSoldierWave=0;
  let notice='',noticeUntil=0,soldierWave=0,platformPatrolWave=0;
  let suitIntroduced=false,hawkIntroduced=false,hawk=null,entryCleared=false;
+ function saveState(){
+  return {clock,mineWave,rockWave,zakuWave,started,phase,escape,finished,BLOCKADE_X,blockadePan,blockadePanAge,
+   blockadeIntro,magellanFinisher,departureShipX,hullParts,shipBoss,bossAge,remaining,damageBudget,failed,
+   bossZakuWave,bossSoldierWave,notice,noticeUntil,soldierWave,platformPatrolWave,suitIntroduced,hawkIntroduced,
+   hawk,entryCleared};
+ }
+ function loadState(s){
+  ({clock,mineWave,rockWave,zakuWave,started,phase,escape,finished,BLOCKADE_X,blockadePan,blockadePanAge,
+   blockadeIntro,magellanFinisher,departureShipX,hullParts,shipBoss,bossAge,remaining,damageBudget,failed,
+   bossZakuWave,bossSoldierWave,notice,noticeUntil,soldierWave,platformPatrolWave,suitIntroduced,hawkIntroduced,
+   hawk,entryCleared}=s);
+ }
  const artLayout=window.StageFourHarborLayout||{sprites:{},terrain:{}};
  const entryQuiet=()=>!started&&clock>=22&&clock<33;
  function scene(){return started?'exit':clock<18?'approach':clock<24?'entrance':clock<32?'crossing':clock<80?'interior':'exit';}
@@ -481,13 +493,23 @@ window.createStageFour=function(api){
   ctx.restore();return true;}
  function drawBoss(){if(!started||phase>=3||magellanFinisher)return;ctx.save();ctx.fillStyle='#071b2ef2';ctx.fillRect(270,18,660,60);text('マゼラン船体破壊  /  残り '+Math.ceil(remaining)+'秒',W/2,43,21,remaining<=15?'#ff8f79':'#f7dc9e','center');ctx.fillStyle='#334b5d';ctx.fillRect(410,58,380,8);ctx.fillStyle='#ffba84';ctx.fillRect(410,58,380*Math.max(0,shipBoss.hp)/shipBoss.max,8);ctx.restore();}
  function snapshot(){return {version:"S4.3",blockadePan,blockadeX:BLOCKADE_X,whiteBase:started?whiteBaseGunPose():null,mainGun:magellanFinisher?{phase:magellanFinisher.phase,age:magellanFinisher.age,firing:magellanFinisher.phase==='fire'&&magellanFinisher.age>=MAIN_GUN_AT,shattered:!!magellanFinisher.shattered}:null,scene:scene(),blockadeIntro:blockadeIntro?{age:blockadeIntro.age,...blockadeIntroPose(blockadeIntro.age),boat:blockadeIntro.age>=BOAT_LAUNCH?evacuationBoat(blockadeIntro.age):null}:null,entryQuiet:entryQuiet(),entryCleared,wallAmount:wallAmount(),started,phase,escape,finished,failed,bossAge,remaining,bossSeconds:BOSS_SECONDS,totalHullHP:HULL_HP*3,damageBudget,bossZakuWave,bossSoldierWave,soldierWave,suitIntroduced,hawkIntroduced,hawk:hawk?{x:hawk.x,y:hawk.y,hp:hawk.hp,mode:hawk.mode,timer:hawk.timer,cycles:hawk.cycles,rounds:hawk.rounds}:null,harborRects:harborRects(),soldiers:api.enemies().filter(e=>e.stage4Kind==='soldier').map(e=>({x:e.x,y:e.y,hidden:e.hidden,aiming:e.aiming,red:e.red,launcher:e.launcher,facing:e.facing,surfaceY:e.surfaceY,gunX:e.gunX,gunY:e.gunY})),hullParts:hullParts.map(p=>({x:p.x,y:p.y,hp:p.hp,max:p.max,name:p.name,brokenAt:p.brokenAt})),notice};}
- return {reset,update,updateEnemy,filterDamage,onKilled,interceptShot,constrain,drawBackdrop,drawEnemy,drawBoss,snapshot,boundary,get inBlockadeIntro(){return !!blockadeIntro||!!magellanFinisher;},get magellanBgmFade(){return !started&&clock>=87||!!magellanFinisher||!!blockadeIntro&&blockadeIntro.age<DEMOLITION_START;},get harborActive(){return !finished&&phase<3;},get zone(){return blockadeIntro?(blockadeIntro.awaitingSortieVoice?'マゼラン / 出撃指令':'マゼラン / 脱出艇の離脱を待つ'):started?phase>=3?'完全破壊 / 脱出':failed?'時間切れ / 脱出失敗':'マゼラン破壊 / 残り'+Math.ceil(remaining)+'秒':scene()==='approach'?'宇宙港へ接近':scene()==='entrance'?'誘導灯 / ドック入口':scene()==='crossing'?'ルナ2内部へ進入':scene()==='interior'?'岩盤内ドック / 脱出航路':'出口 / 星空へ';}};
+ return {reset,update,updateEnemy,filterDamage,onKilled,interceptShot,constrain,drawBackdrop,drawEnemy,drawBoss,snapshot,boundary,saveState,loadState,get inBlockadeIntro(){return !!blockadeIntro||!!magellanFinisher;},get magellanBgmFade(){return !started&&clock>=87||!!magellanFinisher||!!blockadeIntro&&blockadeIntro.age<DEMOLITION_START;},get harborActive(){return !finished&&phase<3;},get zone(){return blockadeIntro?(blockadeIntro.awaitingSortieVoice?'マゼラン / 出撃指令':'マゼラン / 脱出艇の離脱を待つ'):started?phase>=3?'完全破壊 / 脱出':failed?'時間切れ / 脱出失敗':'マゼラン破壊 / 残り'+Math.ceil(remaining)+'秒':scene()==='approach'?'宇宙港へ接近':scene()==='entrance'?'誘導灯 / ドック入口':scene()==='crossing'?'ルナ2内部へ進入':scene()==='interior'?'岩盤内ドック / 脱出航路':'出口 / 星空へ';}};
 };
 
 
 /* S4.4b: infiltration, blockade escape and a final Char heat-hawk duel.
    This file is concatenated into allowlisted stage-four.js by the packaging script. */
 (function(){const createLegacy=window.createStageFour;
+// Only the room themes are shuffled on the scrolling map. Rebuild its large, fixed
+// collision grids before constructing the session, without consuming gameplay RNG.
+window.restoreStageFourLayout=function(s){
+ const layout=s?.layout;
+ if(!layout?.sideScroll)return layout||null;
+ const map=window.Luna2Maze.createSideScroll(()=>0);
+ map.rooms=layout.rooms;
+ map.signature=layout.signature;
+ return map;
+};
 window.createStageFour=function(api,prototype=null){const data=window.StageFourHumanData;if(!data&&!prototype)return createLegacy(api);
  const {W,H,ctx,images,sprite}=api,nav=prototype?.nav||data.nav;
  const navBytes=value=>typeof value==='string'?Uint8Array.from(atob(value),c=>c.charCodeAt(0)):value;
@@ -506,9 +528,9 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  let boardingGoal=prototype?.nav.goal||boardingPositions[0];
  let boardingStandoff=null;
  let prototypeReached=false;
- const visitedRooms=new Set();
- const collectedSupplies=new Set();
- const plans=[];
+ let visitedRooms=new Set();
+ let collectedSupplies=new Set();
+ let plans=[];
  const tileCoverPlans=[];
  const guardRouteSteps=Array.from({length:13},(_,id)=>35+id*30);
  guardRouteSteps.push(53,109,184,254,333,379);
@@ -555,9 +577,9 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
    placeAirCover(room);
   }
  }
- const coverPlans=prototype?tileCoverPlans:plans;
- const federationPosts=[];
- const crossfireRounds=[];
+ let coverPlans=prototype?tileCoverPlans:plans;
+ let federationPosts=[];
+ let crossfireRounds=[];
  if(prototype&&!prototype.sideScroll){
   const {roomWidth,roomHeight}=window.Luna2Maze;
   for(const room of prototype.rooms){
@@ -582,9 +604,8 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  let chaseRefresh=0;
  let prototypeChar=null,nextCharHunt=22;
  function navIndex(x,y){return Math.floor(y/nav.cell)*nav.cols+Math.floor(x/nav.cell);}
- function rebuildChaseDistances(){
+ function rebuildChaseDistances(start=navIndex(world.x,world.y)){
   chaseDistance.fill(-1);
-  const start=navIndex(world.x,world.y);
   chaseQueue[0]=start;chaseDistance[start]=0;
   let count=1;
   function visit(next,distance){
@@ -1791,5 +1812,28 @@ window.createStageFour=function(api,prototype=null){const data=window.StageFourH
  }
  if(!shotPass(s.x+camera.x,s.y+camera.y)){if(['bazooka','cannon'].includes(s.kind))api.detonate(s);else s.life=0;return true;}s.hitTargets ||= new Set();for(const e of api.enemies()){if(e.stage4Kind!=='humanGuard'||e.hp<=0||s.hitTargets.has(e))continue;if(Math.abs(s.x-e.x)>s.w/2+24||Math.abs(s.y-e.y)>s.h/2+24)continue;if(['bazooka','cannon'].includes(s.kind)){api.detonate(s);return true;}api.damage(e,s.damage,{x:s.x,y:s.y,r:Math.max(s.w,s.h)/2});s.hitTargets.add(e);if(s.kind!=='laser'){s.life=0;return true;}}return false;}
  function snapshot(){const old=legacy.snapshot();return {...old,version:'S4.5',duelOutro:duelOutro?{phase:duelOutro.phase,age:duelOutro.age,released:duelOutro.released}:null,duelMusai:duelMusaiAge>=0?duelMusaiPose():null,thrownHawk:thrownHawk?{...thrownHawk,trail:undefined}:null,mazeTest:prototype?{signature:prototype.signature,reached:prototypeReached,visited:visitedRooms.size}:null,pressure:pressure(),explorationChar:prototypeChar?{hp:prototypeChar.retreatUntil?prototypeChar.retreatHp:prototypeChar.hp,max:prototypeChar.max,retreating:!!prototypeChar.retreatUntil}:null,terrainEdgeCount:terrainEdges.length,completed,duelAge,duelPasses,duelBudget,duel:duel?{x:duel.x,y:duel.y,hp:duel.hp,max:duel.max,mode:duel.mode,timer:duel.timer,target:duel.target,vx:duel.vx,vy:duel.vy,downAge}:null,human:active,burner:burnerStatus(),pending,playerCover:playerCover?{...playerCover}:null,coverTargets:coverTargets(),world:{...world},camera:{...camera},boarding,boardSwitched,boardAge,carry,progress:step/(nav.route.length-1),routeStep:step,goal:boardingGoal,start:nav.start,facing,maze:{width:nav.width,height:nav.height,cell:nav.cell,sideScroll:!!prototype?.sideScroll,scrollSpeed:prototype?.scrollSpeed||0,lanes:prototype?.lanes||0},guards:api.enemies().filter(e=>e.stage4Kind==='humanGuard').map(e=>({id:e.humanPlan,x:e.x,y:e.y,wx:e.wx,wy:e.wy,hidden:e.hidden,hp:e.hp,red:e.red,commander:e.commander})),harborRects:duel?[]:old.harborRects,scene:active?'human-maze':duel?completed?'stage-complete':duel.hp<=0?'duel-victory':'char-duel':old.failed?'escape-failed':old.phase===3?'departure':old.started?'magellan-blockade':33+boardAge>=80?'dock-exit':'gundam-scroll'};}
- return {...legacy,epilogueBgmGain:()=>duelOutro?duelOutro.phase==='voice'?Math.max(0,1-duelOutro.age/1.8):duelOutro.phase==='fade'?0:1:1,meleeLineClear:shotLineClear,guideBazooka,updateGuardGrenade,drawGuardGrenade,reset,activateBurner,burnerStatus,canToggleCover,toggleCover,coverBlocks,get playerHidden(){return !!playerCover&&coverAvailable();},get walkingMode(){return walkingMode();},update:tick,advanceBoarding,drawOverlay:drawFade,constrain,drawBackdrop:backdrop,drawEnemy,updateEnemy,filterDamage:damage,onKilled:killed,interceptShot:intercept,drawPlayer,drawHumanOption:drawOption,drawHumanHammer:drawHammer,snapshot,boundary:(wx,top)=>(active||duel)?(top?0:H):legacy.boundary(wx,top),drawBoss:()=>{if(duel)drawDuelBar();else if(!active)legacy.drawBoss();},get inBoarding(){return boarding>0;},get inBlockadeIntro(){return !active&&!duel&&legacy.inBlockadeIntro;},get magellanBgmFade(){return !active&&!duel&&legacy.magellanBgmFade;},get humanActive(){return active;},get usesTileMaze(){return !!prototype;},get facing(){return facing;},get pending(){return pending;},get routeScroll(){return active?0:legacyScroll;},get harborActive(){return (active||duel)?false:legacy.harborActive;},get zone(){return prototype&&active?(api.explorationTest?'ルナ2内部 / 探索試作':'ルナ2内部 / ガンダム搭乗へ'):active?'アムロ潜入 / 搭乗地点へ':duel?'ルナ2外 / シャアザク決闘':legacy.zone;},restoreHuman:()=>{if(active){resetBurner();const p=api.player();p.x=safe.x-camera.x;p.y=safe.y-camera.y;api.stopTarget(p);}},blocksEnemyBullet:(b,previous)=>{if(active)return (previous?!shotLineClear(previous,b):!shotPass(b.x+camera.x,b.y+camera.y))||tileCoverStopsBullet(previous,b)||(coverBlocks(b)&&Math.abs(b.x-api.player().x)<(b.w||0)/2+(b.r||0)+(api.hitRadius?.()||15)+20&&Math.abs(b.y-api.player().y)<(b.h||0)/2+(b.r||0)+(api.hitRadius?.()||15)+20);if(duel)return false;return b.y<=legacy.boundary(legacyScroll+b.x,true)||b.y>=legacy.boundary(legacyScroll+b.x,false)||legacy.snapshot().harborRects.some(r=>r.kind==='platform'&&b.x>r.x+12&&b.x<r.x+r.w-12&&b.y>r.y+8&&b.y<r.y+r.h-8);},passable:pass};
+ function saveState(){
+  const layout=prototype?.sideScroll?{sideScroll:true,signature:prototype.signature,rooms:prototype.rooms}:prototype;
+  // The player can move between half-second path refreshes. Retain the field's
+  // original starting cell rather than storing two large temporary grids.
+  const chaseOrigin=chaseRefresh>elapsed?chaseDistance.indexOf(0):-1;
+  return {layout,legacy:legacy.saveState(),active,initialized,camera,world,safe,facing,boarding,boardAge,carry,
+   pending,elapsed,step,legacyScroll,boardingGoal,boardingStandoff,prototypeReached,visitedRooms,collectedSupplies,
+   plans,federationPosts,crossfireRounds,chaseOrigin,chaseRefresh,prototypeChar,nextCharHunt,duelOutro,
+   duelMusaiAge,thrownHawk,duel,duelAge,downAge,duelBudget,completed,duelPasses,boardSwitched,playerCover,
+   burnerPhase,burnerTime,fallVelocity,fallStep,grounded,walkDistance,walking,walkClock,frameDt,
+   nextGrenadeTime,scrollFireAfter};
+ }
+ function loadState(s){
+  legacy.loadState(s.legacy);
+  ({active,initialized,camera,world,safe,facing,boarding,boardAge,carry,
+   pending,elapsed,step,legacyScroll,boardingGoal,boardingStandoff,prototypeReached,visitedRooms,collectedSupplies,
+   plans,federationPosts,crossfireRounds,chaseRefresh,prototypeChar,nextCharHunt,duelOutro,
+   duelMusaiAge,thrownHawk,duel,duelAge,downAge,duelBudget,completed,duelPasses,boardSwitched,playerCover,
+   burnerPhase,burnerTime,fallVelocity,fallStep,grounded,walkDistance,walking,walkClock,frameDt,
+   nextGrenadeTime,scrollFireAfter}=s);
+  coverPlans=prototype?tileCoverPlans:plans;
+  if(s.chaseOrigin>=0)rebuildChaseDistances(s.chaseOrigin);
+ }
+ return {...legacy,epilogueBgmGain:()=>duelOutro?duelOutro.phase==='voice'?Math.max(0,1-duelOutro.age/1.8):duelOutro.phase==='fade'?0:1:1,meleeLineClear:shotLineClear,guideBazooka,updateGuardGrenade,drawGuardGrenade,reset,activateBurner,burnerStatus,canToggleCover,toggleCover,coverBlocks,get playerHidden(){return !!playerCover&&coverAvailable();},get walkingMode(){return walkingMode();},update:tick,advanceBoarding,drawOverlay:drawFade,constrain,drawBackdrop:backdrop,drawEnemy,updateEnemy,filterDamage:damage,onKilled:killed,interceptShot:intercept,drawPlayer,drawHumanOption:drawOption,drawHumanHammer:drawHammer,saveState,loadState,snapshot,boundary:(wx,top)=>(active||duel)?(top?0:H):legacy.boundary(wx,top),drawBoss:()=>{if(duel)drawDuelBar();else if(!active)legacy.drawBoss();},get inBoarding(){return boarding>0;},get inBlockadeIntro(){return !active&&!duel&&legacy.inBlockadeIntro;},get magellanBgmFade(){return !active&&!duel&&legacy.magellanBgmFade;},get humanActive(){return active;},get usesTileMaze(){return !!prototype;},get facing(){return facing;},get pending(){return pending;},get routeScroll(){return active?0:legacyScroll;},get harborActive(){return (active||duel)?false:legacy.harborActive;},get zone(){return prototype&&active?(api.explorationTest?'ルナ2内部 / 探索試作':'ルナ2内部 / ガンダム搭乗へ'):active?'アムロ潜入 / 搭乗地点へ':duel?'ルナ2外 / シャアザク決闘':legacy.zone;},restoreHuman:()=>{if(active){resetBurner();const p=api.player();p.x=safe.x-camera.x;p.y=safe.y-camera.y;api.stopTarget(p);}},blocksEnemyBullet:(b,previous)=>{if(active)return (previous?!shotLineClear(previous,b):!shotPass(b.x+camera.x,b.y+camera.y))||tileCoverStopsBullet(previous,b)||(coverBlocks(b)&&Math.abs(b.x-api.player().x)<(b.w||0)/2+(b.r||0)+(api.hitRadius?.()||15)+20&&Math.abs(b.y-api.player().y)<(b.h||0)/2+(b.r||0)+(api.hitRadius?.()||15)+20);if(duel)return false;return b.y<=legacy.boundary(legacyScroll+b.x,true)||b.y>=legacy.boundary(legacyScroll+b.x,false)||legacy.snapshot().harborRects.some(r=>r.kind==='platform'&&b.x>r.x+12&&b.x<r.x+r.w-12&&b.y>r.y+8&&b.y<r.y+r.h-8);},passable:pass};
 };})();
