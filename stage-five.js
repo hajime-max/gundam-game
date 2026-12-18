@@ -539,7 +539,7 @@ root.createStageFive=function(api){
   if(phase==='retreat'&&ace)atlas('bazookaChar',9,ace.x,ace.y,78);
   if(phase==='burnup'&&lastZaku)atlas('burningZaku',Math.min(11,Math.floor((api.storyVoice?(api.storyPosition?.(ace.recovery,'stage5CrownScream')||0)/4.85:age/4.5)*12)),lastZaku.x+Math.sin(age*80)*3,lastZaku.y,130,.2);
   if(['blueSky','landing','finish'].includes(phase)){
-   if(phase==='finish'){const rise=clamp(age/12,0,1);atlas('earth',0,W/2,H+H*.48-rise*H*.55,W*1.12);}
+   if(phase==='finish'){const earth=earthPose();atlas('earth',0,earth.x,earth.y,earth.w);}
    const ship=landingShipPose();sprite('whiteBase',ship.x,ship.y,ship.w);
    if(phase==='landing'){const t=landingTarget();ctx.save();ctx.globalAlpha=.45+.4*Math.sin(total*9)**2;ctx.fillStyle='#268fff88';ctx.shadowColor='#50cfff';ctx.shadowBlur=14;ctx.fillRect(t.x-t.w/2,t.y-t.h/2,t.w,t.h);ctx.strokeStyle='#82ddff';ctx.lineWidth=2;ctx.strokeRect(t.x-t.w/2,t.y-t.h/2,t.w,t.h);ctx.restore();label('着艦',t.x,t.y-22,16,'#8bdfff');}
   }
@@ -594,6 +594,7 @@ root.createStageFive=function(api){
   if(coolAlpha>0)drawRegisteredSuit('coolingNew',Math.min(11,Math.floor(progress*12)),p.x,p.y,height,angle,alpha*coolAlpha*(1-normalMix));
   return true;
  }
+ function earthPose(){const a=images.stage5_earth,w=W*1.12,h=a?w*a.sh/a.sw:w*941/1672,t=clamp(age/12,0,1),k=t*t*(3-2*t),top=H+8+(H*.4-H-8)*k;return {x:W/2,y:top+h/2,w,h,top};}
  function landingShipPose(){
   if(phase==='blueSky'){const t=clamp(age/12,0,1),k=t*t*(3-2*t);return {x:skyShipStart.x+(W*.68-skyShipStart.x)*k,y:skyShipStart.y+(H*.82+35*350/540-skyShipStart.y)*k,w:350};}
   if(phase==='finish'){const t=clamp(age/4,0,1),k=t*t*(3-2*t),drift=Math.max(0,(age-4)/17.45);return {x:W*.68+(W*.58-W*.68)*k+W*.07*drift,y:landingDeckY+35*350/540+(H*.4-landingDeckY-35*350/540)*k+H*.25*drift,w:Math.max(120,350-90*k-95*drift)};}
@@ -630,6 +631,6 @@ root.createStageFive=function(api){
   get playerHidden(){return phase==='finish';},
   get weaponBlocked(){return ['retreat','blueSky','landing','finish'].includes(phase);},
   get zone(){return names[phase];},
-  snapshot:()=>({phase,age,total,earlyChar:earlyChar?{...earlyChar}:null,wingDeath:wingDeath?{playing:wingDeath.playing,done:wingDeath.done,burst:wingDeath.burst,afterAge:wingDeath.afterAge||0}:null,komScene:komScene?{active:komScene.active,introDone:komScene.introDone,firstStrikeStarted:!!komScene.firstStrikeStarted,praisePlayed:komScene.praisePlayed,defeated:komScene.defeated}:null,crownScene:crownScene?{...crownScene}:null,earlyMissilesEnabled:earlyCue.missiles,missileWaves:{...missileWaves},capsuleResponse:{...capsuleResponse},atmospheric:heated(),shipCoolingTime,finishFade,ship:['blueSky','landing','finish'].includes(phase)?landingShipPose():null,skyAge,landingFuel,landingSpeedFactor:1/(1+landingFuel*.12),fuelDrops:fuelDrops.map(item=>({...item})),descentSeconds:DESCENT_SECONDS,coolingSeconds:COOLING_SECONDS,coolingProgress:coolingProgress(),pod:{...pod},hazards:hazards.map(h=>({...h})),projectiles:projectiles.length,depthMissiles:projectiles.filter(q=>q.kind==='depthMissile').map(q=>({...q})),rockCount:rocks.length,rocks:rocks.map(r=>({...r})),gravity:gravitySpeed(),entryBlend:entryBlend(),heat:heatStrength(),landing:phase==='landing'?landingTarget():null,completed})};
+  snapshot:()=>({earth:phase==='finish'?earthPose():null,phase,age,total,earlyChar:earlyChar?{...earlyChar}:null,wingDeath:wingDeath?{playing:wingDeath.playing,done:wingDeath.done,burst:wingDeath.burst,afterAge:wingDeath.afterAge||0}:null,komScene:komScene?{active:komScene.active,introDone:komScene.introDone,firstStrikeStarted:!!komScene.firstStrikeStarted,praisePlayed:komScene.praisePlayed,defeated:komScene.defeated}:null,crownScene:crownScene?{...crownScene}:null,earlyMissilesEnabled:earlyCue.missiles,missileWaves:{...missileWaves},capsuleResponse:{...capsuleResponse},atmospheric:heated(),shipCoolingTime,finishFade,ship:['blueSky','landing','finish'].includes(phase)?landingShipPose():null,skyAge,landingFuel,landingSpeedFactor:1/(1+landingFuel*.12),fuelDrops:fuelDrops.map(item=>({...item})),descentSeconds:DESCENT_SECONDS,coolingSeconds:COOLING_SECONDS,coolingProgress:coolingProgress(),pod:{...pod},hazards:hazards.map(h=>({...h})),projectiles:projectiles.length,depthMissiles:projectiles.filter(q=>q.kind==='depthMissile').map(q=>({...q})),rockCount:rocks.length,rocks:rocks.map(r=>({...r})),gravity:gravitySpeed(),entryBlend:entryBlend(),heat:heatStrength(),landing:phase==='landing'?landingTarget():null,completed})};
 };
 })(window);

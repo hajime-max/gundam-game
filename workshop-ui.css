@@ -33,3 +33,5 @@
  .upgrade-description{display:none}
  .upgrade-comparison{margin-top:4px;padding-top:4px}
 }
+
+#custom-panel .focused-workbench>footer{flex-wrap:wrap}#custom-panel [data-custom="retry"]{min-width:0;flex:1;touch-action:manipulation}
