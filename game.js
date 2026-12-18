@@ -118,7 +118,7 @@ function updateLaunch(dt){if(stageNumber===6){updateStageSixLaunch(dt);return;}i
 function drawLaunch(){if(launch.kind==='truck'){const age=launch.age,index=Math.min(19,Math.floor(Math.max(0,age-2.5)/6.5*20)),frame=images['truckRise'+index],standing=images.truckRise19;if(!frame||!standing)return;const bodyHeight=65*images.zaku.sh/images.zaku.sw*1.28,scale=bodyHeight/Math.max(1,standing.sh-80),cellWidth=frame.im.width/5,cellX=Math.floor(index%5*cellWidth),left=160-standing.sw*scale*.62,bottom=H/2+bodyHeight/2+80*scale;ctx.save();ctx.imageSmoothingEnabled=false;if(age<9){ctx.drawImage(frame.im,frame.sx,frame.sy,frame.sw,frame.sh,left+(frame.sx-cellX-16)*scale,bottom-frame.sh*scale,frame.sw*scale,frame.sh*scale);}else{const exit=(age-9)*65;const truck=images.transportTruck,truckWidth=standing.sw*scale,truckHeight=truckWidth*truck.sh/truck.sw;ctx.save();ctx.translate(left-exit+truckWidth,bottom-truckHeight);ctx.scale(-1,1);ctx.drawImage(truck.im,truck.sx,truck.sy,truck.sw,truck.sh,0,0,truckWidth,truckHeight);ctx.restore();sprite('gundamUnarmed',player.x,player.y,bodyHeight*images.gundamUnarmed.sw/images.gundamUnarmed.sh);}ctx.restore();return;}const ship=images.whiteBase;if(!ship)return;const retreat=launch.age>2.2?(launch.age-2.2)*320:0,w=1100,h=w*ship.sh/ship.sw;const entry=stageNumber===5?W*(1-(()=>{const t=clamp((launch.arrivalAge||0)/6,0,1);return t*t*(3-2*t);})()):0;const x=115-w-retreat-entry,y=(stageNumber===6?H*.32:player.y)-h*.84;ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(ship.im,ship.sx,ship.sy,ship.sw,ship.sh,x,y,w,h);ctx.restore();if(stageNumber===6){stageSix.drawLaunchTank(launch);stageSix.drawPlayer(1);}else sprite('gundamUnarmed',player.x,player.y,65*images.zaku.sh/images.zaku.sw*images.gundamUnarmed.sw/images.gundamUnarmed.sh);}
 function drawLaunchTitle(){if(stageNumber===6){ctx.save();ctx.textAlign='center';ctx.fillStyle='#fff4c7';ctx.shadowColor='#2d1e0f';ctx.shadowBlur=8;ctx.font='bold 26px sans-serif';ctx.fillText('第6話',W/2,145);ctx.font='bold 42px sans-serif';ctx.fillText('ガルマ出撃す',W/2,200);ctx.restore();return;}const age=launch.kind==='truck'?launch.age*8/11:launch.age,alpha=Math.min(clamp((age-2.5)/.6,0,1),clamp((7.5-age)/.7,0,1));if(alpha<=0)return;ctx.save();ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=10;ctx.fillStyle='#fff';ctx.font='bold 25px sans-serif';ctx.fillText(launch.kind==='truck'?'第1話':stageNumber===5?'第5話':stageNumber===4?'第4話':stageNumber===3?'第3話':'第2話',W/2,150);ctx.font='bold 46px sans-serif';ctx.fillText(launch.kind==='truck'?'ガンダム大地に立つ!!':stageNumber===5?'大気圏突入':stageNumber===4?'ルナツー脱出作戦':stageNumber===3?'敵の補給艦を叩け！':'ガンダム破壊命令',W/2,213);ctx.restore();}
 function stopAllAudio(suspendContext=true){requestedVoiceMedia=null;groundBossIntro?.pause();voiceEpoch++;voicePending=null;voiceRemaining=0;stopBgm();for(const pool of Object.values(sfxPool))for(const media of pool)media.pause();if(suspendContext)try{audio?.suspend?.()?.catch(()=>{})}catch{}}
-function backgroundPause(){if(!document.hidden&&(developerMenu?.visible||Date.now()<developerFocusUntil))return;if(state==='customizing'){if(document.hidden){stopAllAudio();resultUI.update(0,false);}return;}if(intermissionActive){if(document.hidden){$('eyecatch-video').pause();$('eyecatch-resume').style.display='block';}return;}if(!document.hidden&&(state==='clear'||state==='paused'&&pausedFrom==='clear')&&$('arcade-results').style.display==='block')return;keys.clear();releaseTouch();if(['playing','victory','clear'].includes(state))pause();stopAllAudio();}
+function backgroundPause(){if(episodePreview){if(document.hidden)episodePreview.pause();return;}if(!document.hidden&&(developerMenu?.visible||Date.now()<developerFocusUntil))return;if(state==='customizing'){if(document.hidden){stopAllAudio();resultUI.update(0,false);}return;}if(intermissionActive){if(document.hidden){$('eyecatch-video').pause();$('eyecatch-resume').style.display='block';}return;}if(!document.hidden&&(state==='clear'||state==='paused'&&pausedFrom==='clear')&&$('arcade-results').style.display==='block')return;keys.clear();releaseTouch();if(['playing','victory','clear'].includes(state))pause();stopAllAudio();}
 let charZaku=null,charAppeared=false,charTrail=[];
 function recordCharTrail(x,y,c){if(Math.hypot(c.x-x,c.y-y)>.01)charTrail.push({x,y,endX:c.x,endY:c.y,life:.65});}
 function drawCharTrail(){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';for(const p of charTrail){ctx.globalAlpha=p.life/.65;ctx.shadowColor='#ff334f';ctx.shadowBlur=12;ctx.strokeStyle='#ff395a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.endX,p.endY);ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#ffc0c8';ctx.lineWidth=.7;ctx.stroke();}ctx.restore();}
@@ -153,7 +153,7 @@ function hitChar(s){const c=charZaku;if(!c||c.hp<=0||['retreat','retreatSpeech']
  c.hp=Math.max(0,c.hp-damage);particles.push({x:c.x-25,y:c.y,vx:-80,vy:rand(-60,60),life:.2,color:'#ffd4bb',r:4});if(c.hp===0){beginCharRetreat(c);materialDrop(c.x,c.y,3,3);score+=1800;for(let i=0;i<3;i++)capsules.push({x:c.x-60-i*45,y:c.y+(i-1)*25,age:0});tone(700,.18,'triangle');}}}
 function drawChar(){drawCharTrail();const c=charZaku;if(!c)return;const name=stageNumber===3&&c.mode!=='retreat'?stageThree.charArt(c):c.mode==='attack'?'charFire':'charZaku',im=images[name];if(stageNumber===3)stageThree.drawCharCue(c);if(!im)return;if(stageNumber===3&&(c.mode==='retreat'||c.facing>0)){ctx.save();ctx.translate(c.x,c.y);ctx.scale(-1,1);sprite(name,0,0,72*im.sw/im.sh);ctx.restore();}else sprite(name,c.x,c.y,72*im.sw/im.sh);ctx.fillStyle='#39552b';ctx.fillRect(360,55,480,7);ctx.fillStyle='#ff777b';ctx.fillRect(360,55,480*c.hp/c.max,7);ctx.fillStyle='#193746';ctx.fillRect(360,66,480,7);ctx.fillStyle=(c.remaining??35)<8?'#ffbc64':'#76dfff';ctx.fillRect(360,66,480*(c.remaining??35)/(c.duration||35),7);ctx.fillStyle='#ffc1bc';ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText(c.mode==='retreatSpeech'?'CHAR ZAKU  /  撤退通信':c.mode==='retreat'?'CHAR ZAKU  /  撤退':'CHAR ZAKU  /  '+(stageNumber===3?(c.counterActive?'反撃中':c.tauntsDone<3?'防御 '+c.tauntsDone+'/3':'防御解除'):'SPEED ×3')+'  /  HP '+c.hp,W/2,42);ctx.textAlign='left';}
 function beginVictory(){if(stageNumber>=3){if(state!=='playing')return;if(stageNumber===3&&boss){const oldZaku=boss.units[1];materialDrop(oldZaku.x,oldZaku.y,3,4);}score+=5000;boss=null;enemies=[];bullets=[];shots=[];state='victory';victoryAge=0;releaseTouch();keys.clear();hud();return;}if(state==='victory'||state==='clear'||boss?.dying)return;if(!groundStage&&boss)materialDrop(boss.x,boss.y,3,4);if(groundStage){score+=2000;boss=null;enemies=[];bullets=[];shots=[];state='victory';victoryAge=0;releaseTouch();hud();return;}setCharMoveSound(false);charZaku=null;charTrail=[];boss.dying=true;victoryAge=0;victoryBlast=0;score+=5000;enemies=[];bullets=[];shots=[];wrecks=[];releaseTouch();keys.clear();state='victory';explode(boss.x+225,boss.y-78,'#ffcc73',60,'ship');hud();}
-function updateVictory(dt){updateMaterials(dt);updateWrecks(dt);victoryAge+=dt;shake=Math.max(0,shake-22*dt);if(boss){boss.y+=9*dt;victoryBlast-=dt;if(victoryAge<3.5&&victoryBlast<=0){victoryBlast=.16+Math.random()*.12;explode(boss.x+rand(-270,240),boss.y+rand(-45,80),'#ffbe6b',24,'silent')}if(victoryAge>=3.5&&!boss.finalBurst){boss.finalBurst=true;for(const x of [-210,-80,60,210])explode(boss.x+x,boss.y+rand(-30,60),'#ffe2a3',50,x===-210?'ship':'silent')}if(victoryAge>=4.1)boss=null;}else scroll+=110*dt;for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);if(victoryAge>=(stageNumber>=3?0:5.3)){state='clear';const newRecord=score>best;save();showArcadeResults(newRecord);overlay('MISSION COMPLETE',(stageNumber===7?'コア・ファイター帰還・降下完了！ SCORE ':stageNumber===6?'荒野突破成功！  SCORE ':stageNumber===5?'大気圏突入・着艦成功！  SCORE ':stageNumber===4?'ルナツー脱出成功！  SCORE ':stageNumber===3?'補給艦・旧ザク撃破！  SCORE ':'ムサイ撃破！  SCORE ')+String(score).padStart(6,'0')+'  /  BEST '+String(best).padStart(6,'0'),'もう一度出撃')}hud();}
+function updateVictory(dt){updateMaterials(dt);updateWrecks(dt);victoryAge+=dt;shake=Math.max(0,shake-22*dt);if(boss){boss.y+=9*dt;victoryBlast-=dt;if(victoryAge<3.5&&victoryBlast<=0){victoryBlast=.16+Math.random()*.12;explode(boss.x+rand(-270,240),boss.y+rand(-45,80),'#ffbe6b',24,'silent')}if(victoryAge>=3.5&&!boss.finalBurst){boss.finalBurst=true;for(const x of [-210,-80,60,210])explode(boss.x+x,boss.y+rand(-30,60),'#ffe2a3',50,x===-210?'ship':'silent')}if(victoryAge>=4.1)boss=null;}else scroll+=110*dt;for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);if(victoryAge>=(stageNumber>=3?0:5.3)){state='clear';const newRecord=score>best;save();showArcadeResults(newRecord);if(state!=='preview')overlay('MISSION COMPLETE',(stageNumber===7?'コア・ファイター帰還・降下完了！ SCORE ':stageNumber===6?'荒野突破成功！  SCORE ':stageNumber===5?'大気圏突入・着艦成功！  SCORE ':stageNumber===4?'ルナツー脱出成功！  SCORE ':stageNumber===3?'補給艦・旧ザク撃破！  SCORE ':'ムサイ撃破！  SCORE ')+String(score).padStart(6,'0')+'  /  BEST '+String(best).padStart(6,'0'),'もう一度出撃')}hud();}
 const speedLevels=[120,230,350,520,780];
 const held=code=>keys.has(code)||Array.from(touchKeys.values()).includes(code);
 function releaseTouch(){touchKeys.clear();drag=null;mouseHeld=false;mouseAnchor=null;moveTarget=null;}
@@ -166,14 +166,14 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const stars=Array.from({length:160},()=>({x:rand(0,W),y:rand(0,H),r:rand(.6,1.9),depth:rand(.1,.65)}));
 function tone(freq,duration=.08,type='square',volume=.025){if(muted||voiceRemaining>0)return;if(voiceRemaining>0)volume*=.08;try{audio??=window.GameSound?.context()||new(window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(35,freq*.4),audio.currentTime+duration);g.gain.setValueAtTime(volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration)}catch{}}
 const bgm=document.getElementById('bgm');
-const stageBgm={ground:'game-assets/audio/gundam-kidou-m7.mp4?v=410',space:'game-assets/audio/nagai-nemuri.mp4?v=410'};
+const stageBgm={ground:'game-assets/audio/gundam-kidou-m7.mp4?v=411',space:'game-assets/audio/nagai-nemuri.mp4?v=411'};
 let resultBgmActive=false,stage3CharMusicActive=false,magellanBgmGain=1;
 const stage3CharPreludeVolume=.80;
-const stage3CharMusicSource='game-assets/audio/gundam-in-peril-v185.mp4?v=410';
+const stage3CharMusicSource='game-assets/audio/gundam-in-peril-v185.mp4?v=411';
 const bufferedStage3CharMusic=window.GameSound?.create(stage3CharMusicSource);
 let stage3CharMusic=bufferedStage3CharMusic||(window.Audio?new window.Audio(stage3CharMusicSource):null);
 if(stage3CharMusic){stage3CharMusic.preload='none';stage3CharMusic.loop=true;}
-const stage7AirMusic=window.GameSound?.create('game-assets/audio/stage7-air-combat.mp4?v=410')||(window.Audio?new window.Audio('game-assets/audio/stage7-air-combat.mp4?v=410'):null);
+const stage7AirMusic=window.GameSound?.create('game-assets/audio/stage7-air-combat.mp4?v=411')||(window.Audio?new window.Audio('game-assets/audio/stage7-air-combat.mp4?v=411'):null);
 if(stage7AirMusic){stage7AirMusic.preload='none';stage7AirMusic.loop=true;}
 let stage7AirMusicActive=false;const audioMixTest={active:false,mode:'both',key:'stage7SaylaReturn',scene:{}};
 function stage7AirMusicWanted(){return !(audioMixTest.active&&audioMixTest.mode==='voice')&&!!stage7AirMusic&&stageNumber===7&&!resultBgmActive&&state==='playing'&&['fall','landing','shipExit','charDescent'].includes(stageSeven.snapshot().phase);}
@@ -181,7 +181,7 @@ function currentBgm(){return stage7AirMusicActive&&!resultBgmActive?stage7AirMus
 function beginStage3CharMusic(){if(!stage3CharMusic||stage3CharMusicActive)return;stopBgm();stage3CharMusicActive=true;bgmBlocked=false;rewindMedia(stage3CharMusic);stage3CharMusic.volume=stage3CharPreludeVolume;}
 function endStage3CharMusic(){if(!stage3CharMusicActive)return;stopBgm();stage3CharMusicActive=false;bgmBlocked=false;}
 
-const resultBgmTracks=['game-assets/audio/result-affection.mp4?v=410','game-assets/audio/result-relief.mp4?v=410'];
+const resultBgmTracks=['game-assets/audio/result-affection.mp4?v=411','game-assets/audio/result-relief.mp4?v=411'];
 function selectStageBgm(){stage7AirMusicActive=false;endStage3CharMusic();resultBgmActive=false;const source=groundStage||stageNumber===6||stageNumber===8?stageBgm.ground:stageBgm.space;if(!(bgm.src||'').endsWith(source))bgm.src=source;}
 const scriptedVoiceDurations={stage7GroundEpilogue:55,stage7SaylaReturn:16.0,stage7BeamOveruse:1.75,stage7WhereChar:0.64,stage7CharFreefall:4.58,stage7FallThought:5.1,stage7FallShout:1.85,stage7GundamLaunch:1.3,stage7ZakuDescentWarning:3.42,stage7AmuroSaylaRefit:16,stage7CharSortieOrder:10,stage7BrightAttackOrder:1.75,stage7AmuroWbSighting:42,stage7ChaseReinforcements:7,stage7CharRetreatOrder:6.8,stage7AmuroWbSupport:13,stage7AmuroBrightCall:18,stage7AmuroStopChar:2.75,stage7KomusaiDescend:4.62,stage7GarmaSupport:3.4,stage7SaylaCall:46,stage7KomusaiIntro:43.3,stage7CoreDialogue:30.55,stage7CoreCountdown:32.85,stage6FinaleGarma:22,stage6FinaleAmuro:2.8,stage6FinaleHayato:.71,stage6Battle152_1:1.14,stage6Battle158:5.05,stage6Battle169:3.63,stage6Battle170:2.67,stage6Battle175:2,stage6Battle177:2.21,stage6Battle178:2.41,stage6Battle183:5,stage6Battle184:5,stage6Battle186:5,stage6Battle069:1.79,stage6Battle107:2.55,stage6AmuroFall:15.7,stage6AmuroHold:9.5,stage6AmuroLaunch:26.05,stage4AmuroCharIdentity:4.27,stage5DuelFinish:0.98,stage5DuelDefy:1.08,stage5DuelPilot:3.15,stage5DuelTime:1.13,stage5DuelCrown:4.62,stage5KomChargeDialogue:14.4,stage5KomPraise:1.35,stage5KomDeath:9.6,stage5CrownBackgroundOrder:14.58,stage5CapsuleAttackerDeath:14.65,stage5CapsuleRecovery:12.6,stage5CharSpareRetreat:2.23,stage5SecondMissileWave:10.23,stage5CapsuleMissiles:10,stage5CharAttackOrder:6.3,stage5DrenMissileOrder:11.7,stage5EarthDescent:21.45,stage5AfterReentry:47.8,stage5MiraiCountdown:17.4,stage5CharAfterCooling:17.7,stage5AmuroCooling:28,stage5CrownScream:4.85,stage5BrightReturn:3.54,stage5TellAmuro:31.9,stage5CrownFinal:27.95,stage5CharRecovery:11.5,stage4CharArrivalVoice:6.89,charStage3Voice:6.89,charStage3Retreat:12,charTauntAmai:.46,charTauntPilot:1.09,charTauntOsoi:.76,gademSupplyOrders:13.53,gademSupplyDelivered:1.68,gademChargeDialogue:18,charStopGadem:2.47,gademTooFar:1.67,gademDefeatDialogue:10,brightFallBack:5.37,charStage3Epilogue:28,magellanSortieVoice:9.85,magellanMainGunOrderVoice:12.78,magellanMainGunFireVoice:40.48,magellanDemolitionVoice:4.4,magellanWakkeinVoice:.87,magellanCharDialogueVoice:39,stage4BoardingVoice:5.73,stage4BoardingReplyVoice:7.62};
 const boardingVoices={order:'stage4BoardingVoice',reply:'stage4BoardingReplyVoice'};
@@ -190,7 +190,7 @@ const sfxFiles={stage7GroundEpilogue:'stage7-ground-epilogue',stage7SaylaReturn:
 let lastRifleSound=-Infinity;
 let sfxUnlocked=false,voiceRemaining=0,voicePending=null,voiceEpoch=0,requestedVoiceMedia=null;
 function mixVoiceLevels(){for(const [name,pool] of Object.entries(sfxPool))for(const media of pool){if(media.volume===0)continue;const volume=name==='stage6FinaleSlash'?.30:name==='titleStart'?.9:name==='materialPickup'?.55:(name==='breachVoice'||name==='denimFuryVoice'||name==='geneJumpVoice'||name==='denimReactionVoice'||name==='geneDeathVoice'||name==='geneTauntVoice'||name==='geneRallyVoice'||name==='temVoice'||name==='denimVoice'||name==='geneVoice'||name==='charVoice'||scriptedVoiceDurations[name]||(name==='amuroVoice'||name==='amuroGroundVoice')||name.startsWith('equipVoice'))?1:name==='geneExplosion'?.8:name==='charRushImpact'?(voiceRemaining>0?.32:.5):voiceRemaining>0?(name==='charMove'?.05:.08):(name==='charMove'?.65:name==='scoreCounter'?.6:name==='vulcanShot'?.22:name==='rifleShot'?.28:name==='saberSwing'?.5:.9);if(media.volume!==volume)media.volume=volume;}}
-if(window.Audio)for(const [name,file] of Object.entries(sfxFiles))sfxPool[name]=Array.from({length:(scriptedVoiceDurations[name]||name==='geneVoice'||name==='denimVoice'||name==='temVoice'||name==='geneRallyVoice'||name==='geneTauntVoice'||name==='geneDeathVoice'||name==='denimReactionVoice'||name==='geneJumpVoice'||name==='breachVoice'||name==='denimFuryVoice'||name==='geneExplosion')?1:3},()=>{const src='game-assets/audio/'+file+(file.endsWith('.mp4')?'':'.wav')+'?v=410',spoken=name.endsWith('Voice')||name.startsWith('equipVoice')||scriptedVoiceDurations[name],media=(spoken?window.GameSound?.createVoice?.(src,{clean:name.startsWith('magellan')||name.startsWith('stage7')}):null)||window.GameSound?.create(src)||new window.Audio(src);media.preload='none';return media;});
+if(window.Audio)for(const [name,file] of Object.entries(sfxFiles))sfxPool[name]=Array.from({length:(scriptedVoiceDurations[name]||name==='geneVoice'||name==='denimVoice'||name==='temVoice'||name==='geneRallyVoice'||name==='geneTauntVoice'||name==='geneDeathVoice'||name==='denimReactionVoice'||name==='geneJumpVoice'||name==='breachVoice'||name==='denimFuryVoice'||name==='geneExplosion')?1:3},()=>{const src='game-assets/audio/'+file+(file.endsWith('.mp4')?'':'.wav')+'?v=411',spoken=name.endsWith('Voice')||name.startsWith('equipVoice')||scriptedVoiceDurations[name],media=(spoken?window.GameSound?.createVoice?.(src,{clean:name.startsWith('magellan')||name.startsWith('stage7')}):null)||window.GameSound?.create(src)||new window.Audio(src);media.preload='none';return media;});
 function rewindMedia(media){try{media.currentTime=0;}catch{ /* Some mobile browsers reject seeks before metadata is available. */ }}
 function resetSoundPlayback(){magellanBgmGain=1;requestedVoiceMedia=null;lastRifleSound=-Infinity;voiceEpoch++;voicePending=null;voiceRemaining=0;charMoveActive=false;for(const pool of Object.values(sfxPool))for(const media of pool){media.pause();rewindMedia(media);media.volume=.9;}}
 function startSoundMedia(media){media.muted=false;return media.play();}
@@ -209,7 +209,7 @@ function duckBgm(duration=.65){seDuck=Math.max(seDuck,duration);const gain=stage
 function stopBgm(){bgmPlayEpoch++;setCharMoveSound(false);bgm.pause();stage3CharMusic?.pause();stage7AirMusic?.pause();bgmPlaying=false;}
 function beginStageFiveRelief(){if(resultBgmActive&&(bgm.src||'').includes('result-relief.mp4'))return;endStage3CharMusic();stopBgm();resultBgmActive=true;seDuck=0;bgm.src=resultBgmTracks[1];rewindMedia(bgm);bgm.volume=.5;bgmBlocked=false;updateBgm(0);}
 let pendingResultTrack=null,resultMusicPreload=null;
-function preloadStageSixFinale(){for(const name of ['stage6FinaleAmuro','stage6FinaleHayato','stage6FinaleGarma','stage6FinaleSlash'])sfxPool[name]?.[0]?.load?.();const portrait=new Image();portrait.src='assets/result-gundam.webp?v=410';pendingResultTrack=resultBgmTracks[Math.floor(Math.random()*resultBgmTracks.length)];if(window.Audio){resultMusicPreload=new window.Audio(pendingResultTrack);resultMusicPreload.preload='auto';resultMusicPreload.load?.();}}
+function preloadStageSixFinale(){for(const name of ['stage6FinaleAmuro','stage6FinaleHayato','stage6FinaleGarma','stage6FinaleSlash'])sfxPool[name]?.[0]?.load?.();const portrait=new Image();portrait.src='assets/result-gundam.webp?v=411';pendingResultTrack=resultBgmTracks[Math.floor(Math.random()*resultBgmTracks.length)];if(window.Audio){resultMusicPreload=new window.Audio(pendingResultTrack);resultMusicPreload.preload='auto';resultMusicPreload.load?.();}}
 function ensureResultMusic(){if(!resultBgmActive){endStage3CharMusic();stopAllAudio(false);seDuck=0;resultBgmActive=true;stage7AirMusicActive=false;bgm.src=pendingResultTrack||resultBgmTracks[Math.floor(Math.random()*resultBgmTracks.length)];pendingResultTrack=null;rewindMedia(bgm);bgm.volume=.5;}bgmBlocked=false;updateBgm(0);}
 function updateBgm(dt=0){window.GameSound?.setMixSafety?.(stageNumber===7&&state==='playing'&&!resultBgmActive);if(luna2Test&&stageNumber===4&&!resultBgmActive)return;if(voicePending&&state==='playing'){voicePending.delay-=dt;if(voicePending.delay<=0&&voicePending.attempts<3)attemptCharVoice();}voiceRemaining=Math.max(0,voiceRemaining-dt);mixVoiceLevels();if(document.hidden){stopBgm();return}if(!['playing','victory','clear','customizing'].includes(state)){if(bgmPlaying)stopBgm();return}seDuck=Math.max(0,seDuck-dt);if(audioMixTest.active&&audioMixTest.mode==='voice'){stopBgm();return;}const airMix=stage7AirMusicWanted();if(airMix&&!stage7AirMusicActive){stopBgm();stage7AirMusicActive=true;rewindMedia(stage7AirMusic);stage7AirMusic.volume=.4;bgmBlocked=false;}const music=currentBgm();
  const stage7Voice=stageNumber===7&&state==='playing'&&!airMix&&(['launch','charLanding','conversation','fade'].includes(stageSeven.snapshot().phase)||Object.entries(sfxPool).some(([name,pool])=>name.startsWith('stage7')&&pool.some(media=>!media.paused&&!media.ended||voicePending?.media===media)));if(stage7Voice){music.volume=0;if(bgmPlaying||!music.paused){bgmPlayEpoch++;music.pause();bgmPlaying=false;}bgmBlocked=false;return;}
@@ -258,7 +258,7 @@ function luna2ArtTasks(){
  images.luna2Tiles={};
  return maze.tileIds.map(id=>async()=>{
   const im=new Image();
-  im.src='game-assets/backgrounds/stage4/luna2-tile-'+id+'-open.png?v=410';
+  im.src='game-assets/backgrounds/stage4/luna2-tile-'+id+'-open.png?v=411';
   await decodeImage(im);
   const sample=document.createElement('canvas');
   sample.width=maze.tileCols;sample.height=maze.tileRows;
@@ -371,7 +371,9 @@ carryState:()=>JSON.parse(JSON.stringify({speed:player.speed,missile:player.miss
 freezeBoarding:()=>{releaseTouch();keys.clear();},boardHuman:()=>{enemies=[];bullets=[];shots=[];capsules=[];player.x=240;player.y=H/2;player.melee=null;history=[{x:player.x,y:player.y}];moveTarget=null;scroll=3630;}
 },layout);}
 let stageFour=createStageFourSession(null);
-function reset(atBoss=false,carry=false){if(luna2Test){
+function reset(atBoss=false,carry=false){
+ episodePreview?.close();
+ if(luna2Test){
  stageNumber=4;groundStage=null;atBoss=false;carry=false;
  images.battlefield=images.spaceBattlefield;
  custom=window.createCustomization(testMaterialStorage);
@@ -386,14 +388,112 @@ function reset(atBoss=false,carry=false){if(luna2Test){
   stageFour=createStageFourSession(null);
  }
  if(stageNumber>=6)atBoss=false;stageThree?.reset();stageFour?.reset();stageFive?.reset(atBoss);stageSix?.reset();stageSeven?.reset();stageEight?.reset();gameTitle?.hide();enemyFanSequence=0;clearMaterialReward=0;resultUI.update(0,false);if(!carry){custom.resetRun();}else custom.startStage();materials=[];materialLabels=[];gmSlashes=[];gmSlashClocks=[0,0,0,0];hammerAngle=0;materialCombo=0;materialSoundAt=-10;$('custom-panel').style.display='none';colonyBreach=null;groundBossIntro?.reset();stopIntermission();resetSoundPlayback();resetGroundMission();$('arcade-results').style.display='none';$('arcade-results').src='about:blank';voiceEpoch++;voicePending=null;voiceRemaining=0;for(const name of ['charVoice',...Object.keys(scriptedVoiceDurations),'amuroVoice','amuroGroundVoice','geneVoice','denimVoice','temVoice','geneRallyVoice','geneTauntVoice','geneDeathVoice','denimReactionVoice','geneJumpVoice','denimFuryVoice','breachVoice'])for(const media of sfxPool[name]||[])media.pause();charZaku=null;charTrail=[];charAppeared=atBoss;optionClocks=[0,0,0,0];unlockSfx();stopBgm();selectStageBgm();if(stageNumber===3&&!atBoss&&!muted){stage3CharMusic?.load?.();for(const name of Object.keys(scriptedVoiceDurations))sfxPool[name]?.[0]?.load?.();}seDuck=0;bgm.volume=.65;bgmBlocked=false;rewindMedia(bgm);time=atBoss?90:0;scroll=atBoss?9900:0;score=0;lives=3;selection=-1;wrecks=[];explosionSprites=[];blastRings=[];afterimages=[];trailClock=0;shots=[];enemies=[];bullets=[];capsules=[];particles=[];history=[];wave=0;turret=0;eruption=0;fireClock=0;missileClock=0;shake=0;boss=null;player={x:160,y:H/2,inv:3,dying:0,backBoost:0,speed:0,missile:false,double:false,laser:false,options:0,evolved:false,shield:0,rapid:true,melee:null,meleeCooldown:0,equipmentHistory:[]};launchBackdropOffset=0;launchBackdropSpeed=0;launch=atBoss?null:{age:0,kind:groundStage?'truck':'catapult'};if(launch)player.x=80;if(stageNumber===6)player.y=H*.32;history=[{x:player.x,y:player.y}];applyCustomStats(true);player.spread=false;player.hammer=false;player.javelin=false;player.javelinVertical=false;if(atBoss){player.laser=true;player.options=1;player.shield=3;player.rapid=true}if(developerConfig&&!carry){window.DeveloperTools.apply(player,developerConfig);lives=developerConfig.lives;$('training').checked=developerConfig.invincible;if(developerConfig.skipLaunch){launch=null;player.x=160;if(stageNumber===6)stageSix.restorePlayer();if(stageNumber===7)stageSeven.restore();}}if(stageNumber===4&&!atBoss||stageNumber===7||stageNumber===8)launch=null;if(stageNumber===8&&developerConfig&&!carry){if(developerConfig.stage8Part==='success')stageEight.startGroundForTest(true);else if(developerConfig.stage8Part==='failed')stageEight.startGroundForTest(false);else if(developerConfig.skipLaunch)stageEight.skipIntro();}if(stageNumber===7&&developerConfig?.skipLaunch&&!carry)stageSeven.skipLaunch();state='playing';$('overlay').style.display='none';keys.clear();releaseTouch();tone(650,.2);if(!luna2Test&&!atBoss&&!muted&&!developerConfig?.skipLaunch&&stageNumber!==5&&stageNumber!==6&&stageNumber!==7&&stageNumber!==8)playSfx(groundStage?'amuroGroundVoice':'amuroVoice');updateBgm(0);hud();}
-function showArcadeResults(newRecord){if(state!=='clear')state='clear';openCustomMenu(newRecord);}
+// The trailer belongs to the completed episode. The eyecatch still runs after the workshop.
+let episodePreview=null;
+function showArcadeResults(newRecord){
+ state='clear';
+ const mobile=window.matchMedia?.('(pointer: coarse)').matches||
+  (window.navigator?.maxTouchPoints>0&&window.matchMedia?.('(max-width: 900px), (hover: none)').matches);
+ if(!mobile||luna2Test||customizationTest||stageNumber<1||stageNumber>8){
+  openCustomMenu(newRecord);
+  return;
+ }
+ // Saving, materials and free repair must survive a tab close during the trailer.
+ settleCustomClear();
+ stopAllAudio(false);
+ window.resultCounterSound(false);
+ releaseTouch();keys.clear();
+ $('overlay').style.display='none';
+ state='preview';
+ const episode=stageNumber+1;
+ const panel=document.createElement('section');
+ panel.id='episode-preview';
+ panel.setAttribute('aria-label','第'+episode+'話 次回予告');
+ panel.innerHTML='<video preload="none" playsinline webkit-playsinline disablepictureinpicture></video>'+
+  '<span role="status">第'+episode+'話の予告を読み込み中…</span>'+
+  '<button type="button" id="preview-resume" hidden>タップして予告を再生</button>'+
+  '<button type="button" id="preview-skip">スキップ ▶▶</button>'+
+  (developerConfig?'<button type="button" data-custom="retry">同じ設定で再テスト</button>':'');
+ $('intermission').before(panel);
+ const video=panel.querySelector('video'),resume=$('preview-resume'),status=panel.querySelector('[role="status"]');
+ let attempt=0,timer,retried=false,started=false;
+ const session=episodePreview={close,pause};
+ function close(){
+  if(episodePreview!==session)return;
+  episodePreview=null;
+  clearTimeout(timer);
+  video.onended=video.onerror=video.onpause=video.onplaying=null;
+  panel.remove();
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+ }
+ function finish(){
+  if(episodePreview!==session)return;
+  close();
+  state='clear';
+  openCustomMenu(newRecord);
+ }
+ function pause(){
+  if(episodePreview!==session)return;
+  attempt++;
+  video.pause();
+  status.hidden=true;
+  resume.textContent=video.currentTime>0?'続きを再生':'タップして予告を再生';
+  resume.hidden=false;
+ }
+ function play(){
+  if(episodePreview!==session||document.hidden)return;
+  resume.hidden=true;
+  status.hidden=video.currentTime>0;
+  const id=++attempt;
+  const blocked=()=>{if(id===attempt&&!video.error)pause();};
+  try{video.play()?.catch(blocked);}catch{blocked();}
+ }
+ window.bindMenuTap(panel,e=>{
+  const button=e.target.closest('button');
+  if(!button||episodePreview!==session)return;
+  if(button===resume)play();
+  else if(button.dataset.custom==='retry'){close();startDeveloperTest(developerConfig);}
+  else finish();
+ });
+ video.onended=finish;
+ video.onpause=()=>{if(video.paused&&!video.ended&&!video.error&&resume.hidden)pause();};
+ video.onplaying=()=>{
+  if(document.hidden){pause();return;}
+  started=true;
+  status.hidden=resume.hidden=true;
+ };
+ video.onerror=()=>{
+  attempt++;
+  clearTimeout(timer);
+  resume.hidden=true;
+  status.hidden=false;
+  // A mobile decoder can fail to open a new clip. Never replay a narration already in progress.
+  if(!started&&!retried){
+   retried=true;
+   status.textContent='予告をもう一度読み込み中…';
+   timer=setTimeout(()=>{
+    if(episodePreview!==session)return;
+    video.load();
+    if(document.hidden)pause();else play();
+   },600);
+   return;
+  }
+  status.textContent='予告を再生できませんでした。戦闘結果を表示します';
+  timer=setTimeout(finish,1600);
+ };
+ video.muted=muted;
+ video.src='game-assets/video/preview-'+String(episode).padStart(2,'0')+'.mp4?v=411';
+ if(document.hidden)pause();else play();
+}
 window.addEventListener('message',event=>{const panel=$('arcade-results');if(event.origin===location.origin&&event.source===panel.contentWindow&&event.data?.type==='gundam-results-restart'&&(state==='clear'||state==='paused'&&pausedFrom==='clear')){openCustomMenu();}});
 let intermissionActive=false,intermissionEpoch=0;
 function stopIntermission(){intermissionEpoch++;intermissionActive=false;$('intermission').style.display='none';$('eyecatch-video').style.visibility='hidden';$('eyecatch-resume').style.display='none';$('eyecatch-video').pause();}
 function playIntermission(){if(!intermissionActive||document.hidden)return;const epoch=intermissionEpoch;$('eyecatch-resume').style.display='none';try{const playback=$('eyecatch-video').play();playback?.catch(()=>{if(intermissionActive&&epoch===intermissionEpoch)$('eyecatch-resume').style.display='block';});}catch{if(intermissionActive)$('eyecatch-resume').style.display='block';}}
 function beginIntermission(){if(intermissionActive||(state!=='clear'&&!(state==='paused'&&pausedFrom==='clear')))return;stopAllAudio();window.resultCounterSound(false);$('arcade-results').style.display='none';$('arcade-results').src='about:blank';$('overlay').style.display='none';keys.clear();releaseTouch();intermissionActive=true;intermissionEpoch++;state='intermission';$('eyecatch-video').style.visibility='hidden';rewindMedia($('eyecatch-video'));$('eyecatch-video').volume=1;$('intermission').style.display='flex';$('eyecatch-video').style.visibility='visible';$('eyecatch-resume').textContent='タップして再生';$('eyecatch-resume').onclick=playIntermission;playIntermission();}
 function finishIntermission(){if(!intermissionActive)return;stopIntermission();state='clear';if(stageNumber<8)nextStage();else reset();render();}
-$('eyecatch-video').src='game-assets/video/gundam-eyecatch.mp4?v=410';
+$('eyecatch-video').src='game-assets/video/gundam-eyecatch.mp4?v=411';
 $('eyecatch-video').onended=finishIntermission;
 $('eyecatch-video').onerror=()=>{if(intermissionActive){$('eyecatch-resume').textContent='次へ進む';$('eyecatch-resume').style.display='block';$('eyecatch-resume').onclick=finishIntermission;}};
 function nextStage(){if((state!=='clear'&&!(state==='paused'&&pausedFrom==='clear'))||stageNumber>=8)return;const equipment={speed:player.speed,missile:player.missile,double:player.double,laser:player.laser,options:player.options,evolved:player.evolved,shield:player.shield,rapid:player.rapid,spread:player.spread,hammer:player.hammer,javelin:player.javelin,javelinVertical:!!player.javelinVertical,hp:player.hp,equipmentHistory:(player.equipmentHistory||[]).map(entry=>({...entry,before:{...entry.before}}))},previousScore=score,previousLives=lives;stageNumber++;groundStage=null;images.battlefield=images.spaceBattlefield;reset(false,true);Object.assign(player,equipment);score=previousScore;lives=previousLives;hud();}
@@ -867,7 +967,7 @@ function startDeveloperTest(config){if(!ready)return;developerFocusUntil=Date.no
 const developerMenu=window.createDeveloperMenu?.({defs:custom.defs,canStart:()=>ready,onStart:startDeveloperTest,onOpen:()=>{if(['playing','victory','clear'].includes(state))pause();keys.clear();releaseTouch();},onExit:()=>window.location.assign(window.location.pathname)});
 const gameTitle=window.createGameTitleMenu?.({onStart:async()=>{await playTitleSelection();if(document.hidden){await new Promise(resolve=>{const resume=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',resume);resolve();}};document.addEventListener('visibilitychange',resume);});}startAction();},onFullscreen:()=>{if(document.fullscreenElement)document.exitFullscreen?.();else enterFullscreen();},onTraining:value=>{$('training').checked=value;},training:$('training').checked,onDeveloper:code=>developerMenu?.unlock(code)||false});
 function startAction(){if(!ready){if(assetLoadError){window.location.reload();return;}$('loading').textContent=assetProgress;return;}try{action();}catch(err){console.error('Launch failed:',err);$('overlay').style.display='flex';$('loading').textContent='出撃エラー：'+err.name+' / '+err.message;}}
-function action(){if(!ready||document.hidden||intermissionActive)return;if(state==='customizing')return;if(state==='clear'||state==='paused'&&pausedFrom==='clear'){openCustomMenu();return;}if(state==='paused'){state=pausedFrom;bgmBlocked=false;audio?.resume?.();updateBgm();if(state==='clear')overlay('MISSION COMPLETE',(stageNumber===4?'ルナツー脱出成功！  SCORE ':stageNumber===3?'補給艦・旧ザク撃破！  SCORE ':'ムサイ撃破！  SCORE ')+String(score).padStart(6,'0')+'  /  BEST '+String(best).padStart(6,'0'),'もう一度出撃');else $('overlay').style.display='none'}else if(state!=='playing')reset();}
+function action(){if(!ready||document.hidden||intermissionActive||episodePreview)return;if(state==='customizing')return;if(state==='clear'||state==='paused'&&pausedFrom==='clear'){openCustomMenu();return;}if(state==='paused'){state=pausedFrom;bgmBlocked=false;audio?.resume?.();updateBgm();if(state==='clear')overlay('MISSION COMPLETE',(stageNumber===4?'ルナツー脱出成功！  SCORE ':stageNumber===3?'補給艦・旧ザク撃破！  SCORE ':'ムサイ撃破！  SCORE ')+String(score).padStart(6,'0')+'  /  BEST '+String(best).padStart(6,'0'),'もう一度出撃');else $('overlay').style.display='none'}else if(state!=='playing')reset();}
 function pause(){if(['playing','victory','clear'].includes(state)){pausedFrom=state;state='paused';stopAllAudio();keys.clear();releaseTouch();overlay('一時停止','再開ボタンで戦闘を再開します。','戦闘を再開')}else if(state==='paused')action();}
 window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='Space'||e.code==='KeyZ')fireVolley();if(e.code==='Enter')action();if(e.code==='KeyX')upgrade();if(e.code==='KeyC')togglePlayerCover();if(e.code==='KeyB'&&state==='playing'&&stageNumber===4)stageFour.activateBurner?.();if(e.code==='KeyB'&&state==='playing'&&stageNumber===6)stageSix.activateBurner();if(e.code==='KeyB'&&state==='playing'&&stageNumber===8)stageEight.activateB();if(e.code==='KeyP'||e.code==='Escape')pause();if(e.code==='KeyR'&&ready&&state!=='customizing')reset()});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',backgroundPause);document.addEventListener('visibilitychange',()=>{if(document.hidden)backgroundPause();else if(resultBgmActive&&(state==='customizing'||$('arcade-results').style.display==='block')){if(state==='paused'&&pausedFrom==='clear')state='clear';bgmBlocked=false;updateBgm(0);}});$('start').onclick=startAction;$('start').addEventListener('touchend',e=>{e.preventDefault();startAction();},{passive:false});$('boss-test').onclick=()=>{if(ready)reset(true)};
 if(luna2Test){
@@ -920,7 +1020,7 @@ if(luna2Test){
  $('spark-test').onclick=()=>{if(!ready)return;if(state!=='playing')reset();destroySuit('gundam',430,H/2,undefined,2.4);destroySuit('zaku',770,H/2,undefined,2.4)};
  $('zaku-sound-test').onclick=()=>{muted=false;zakuDestroySound()};
  let customizationTestOpened=false;
- let last=performance.now();function frame(now){if(customizationTest&&!customizationTestOpened&&ready){customizationTestOpened=true;reset(true);custom.collect(200);state='clear';openCustomMenu();customNotice='テスト用素材200pt：このモードの恒久改造と素材は保存されません。';renderCustomMenu();}const dt=Math.min(.04,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+ let last=performance.now();function frame(now){if(customizationTest&&!customizationTestOpened&&ready){customizationTestOpened=true;reset(true);custom.collect(200);state='clear';openCustomMenu();customNotice='テスト用素材200pt：このモードの恒久改造と素材は保存されません。';renderCustomMenu();}const dt=Math.min(.04,(now-last)/1000);last=now;if(!episodePreview){update(dt);render();}requestAnimationFrame(frame)}requestAnimationFrame(frame);
  loadGameAssets([...Object.entries(window.StageEightArt||{}).map(([name,path])=>()=>load('stage8_'+name,path)),...Object.entries(window.StageSevenSheets||{}).map(([name,[path,cols,rows]])=>()=>loadGroundSheet('stage7_'+name,path,cols,rows)),...Object.entries(window.StageSevenArt||{}).map(([name,path])=>()=>load('stage7_'+name,path)),...Object.entries(window.StageSixArt||{}).map(([name,path])=>()=>load('stage6_'+name,path)),...Object.entries(window.StageFiveArt||{}).map(([name,[path]])=>()=>name==='hotRocks'?loadGroundSheet('stage5_hotRocks',path,3,2):load('stage5_'+name,path)),...luna2ArtTasks(),...stageFourArtTasks(),()=>load('lunaTwo','assets/luna-two-pixel.png'),()=>load('coreFighter','assets/sd-core-fighter-right-v2.png'),()=>loadGroundSheet('charKick','assets/sd-char-zaku-tackle-kick-v2.png',2,1),()=>loadGroundSheet('charPunch','assets/sd-char-zaku-punches.png',2,1),()=>load('asteroidAtlas','assets/space-asteroids-six.png').then(()=>{const im=images.asteroidAtlas.im;[[40,180,330,285],[500,90,420,415],[970,30,540,500],[40,680,370,280],[460,630,430,345],[950,535,560,455]].forEach(([sx,sy,sw,sh],i)=>images['asteroidArt'+i]={im,sx,sy,sw,sh});}),()=>load('papua','assets/papua-supply-ship-left-v2.png'),()=>load('papuaParts','assets/papua-parts-damage.png'),()=>load('charMusaiBackground','assets/char-musai-background.png'),()=>loadGroundSheet('supplyCargo','assets/zeon-floating-supplies.png',3,2),()=>load('gattle','assets/sd-gattle-left-v2.png'),()=>load('oldZaku','assets/sd-zaku-i-left-v7.png'),()=>loadGroundSheet('javelinArt','assets/sd-gundam-beam-javelin-actions.png',2,2).then(()=>weaponArt.annotateBody('javelinArt',4)),()=>loadGroundSheet('rifleWalk','assets/sd-gundam-beam-rifle-walk.png',4,2).then(()=>weaponArt.annotateBody('rifleWalk',8)),()=>load('hammerArt0','assets/gundam-hammer-three-lengths.png').then(()=>weaponArt.annotateHammers()),()=>load('colonyBreach','game-assets/ground/colony-breach-v135.png'),()=>loadFederationCrew('game-assets/ground/federation-spacesuits-v135.png'),()=>loadGroundSheet('ruinedCover','game-assets/ground/ruined-buildings-atlas.png',5,2),()=>load('explosionAtlas','game-assets/universe-explosion.png'),()=>loadGroundSheet('truckRise','assets/sd-gundam-truck-rise-20frames.png',5,4),()=>load('transportTruck','assets/sd-gundam-transport-truck-v2.png'),()=>loadGroundSheet('groundGundamRun','assets/sd-gundam-ground-run.png',4,2),()=>loadGroundSheet('groundGundamAction','assets/sd-gundam-ground-actions.png',4,3),()=>loadGroundSheet('groundZakuRun','assets/sd-zaku-ground-run-v2.png',4,2),()=>loadGroundSheet('groundZakuAction','assets/sd-zaku-ground-actions-v2.png',4,3),()=>load('whiteBase','assets/white-base-catapult-v2.png'),()=>load('guncannon','game-assets/guncannon/idle.png'),()=>load('guntank','assets/sd-guntank-colors-v11.png'),()=>load('gundamUnarmed','game-assets/player-sd-gundam/unarmed-v62.png'),()=>loadBazooka(),()=>load('gundamDual','game-assets/player-sd-gundam/dual-bazooka.png'),()=>load('gundamVulcan','game-assets/player-sd-gundam/vulcan.png'),()=>load('gundamSaberReady','game-assets/player-sd-gundam/saber-ready.png'),()=>load('gundamSaberSlash','game-assets/player-sd-gundam/saber-slash.png'),()=>load('zakuShield','game-assets/enemy-zaku-ii/shoulder-shield.png'),()=>load('gm','assets/sd-gm-right.png'),()=>load('ball','assets/sd-ball-right-v2.png'),()=>load('turret','assets/zeon-twin-turret.png'),()=>load('turretRight','assets/zeon-twin-turret-right.png'),()=>loadChar(),()=>load('musai','assets/musai-pixel-side.png'),()=>load('gundam','game-assets/player-sd-gundam/idle.png'),()=>load('gundamBack','game-assets/player-sd-gundam/back-boost.png'),()=>load('zaku','game-assets/enemy-zaku-ii/idle-machinegun.png'),()=>load('zakuBack','game-assets/enemy-zaku-ii/back-boost.png'),()=>loadBattlefield()]).then(()=>{images.zakuHawkReady=images.zaku;images.zakuHawkSlash=images.zaku;images.zakuMissile=images.zaku;ready=true;state='title';if(stageEightTest){const route=new URLSearchParams(location.search).get('route');startDeveloperTest({stage:8,stage8Part:route==='success'||route==='failed'?route:'transport'});state='title';overlay('第8話 民間人搬送作戦','60秒の搬送で奇襲の成否が変わる。B＝低速飛行。','テスト出撃');}else if(stageSevenTest){startDeveloperTest({stage:7});state='title';overlay('第7話 コア・ファイター脱出せよ','前半は上昇戦、後半は110秒の自由落下戦。','テスト出撃');}else if(stageSixTest){startDeveloperTest({stage:6});state='title';overlay('第6話 ガルマ出撃す','地上エリアは上下左右に移動。上空へはBバーニア。地上・上空の銃撃を突破。','テスト出撃');}else if(stageFiveTest){startDeveloperTest({stage:5,skipLaunch:true});state='title';overlay('第5話 大気圏突入','カプセルを護衛し、シャア隊を突破して地球へ。','テスト出撃');}else if(luna2Test){
  gameTitle?.hide();
  $('eyebrow').textContent='第4話 / 地形探索テスト';
