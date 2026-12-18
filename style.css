@@ -58,3 +58,5 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch
  #luna2-reroll{left:max(12px,env(safe-area-inset-left));bottom:calc(86px + env(safe-area-inset-bottom))}
  #luna2-extract{left:max(12px,env(safe-area-inset-left));bottom:calc(138px + env(safe-area-inset-bottom))}
 }
+
+.stage8-transport .burner-control{display:flex!important}
