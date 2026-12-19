@@ -13,7 +13,7 @@ async function saveFile(cache,file){
  let error;
  for(let attempt=0;attempt<3;attempt++){
   try{
-   const response=await fetch(url,{cache:'reload'});
+   const response=await fetch(url,{cache:'reload',headers:{'X-Game-Download':'1'}});
    if(!response.ok)throw Error('HTTP '+response.status);
    await cache.put(url,response);
    return;
@@ -29,7 +29,7 @@ save.onclick=async()=>{
  save.disabled=true;
  status.textContent='保存の準備中…';
  try{
-  const registration=await navigator.serviceWorker.register('./sw.js');
+  const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   await registration.update();
   const response=await fetch('./offline-assets.json',{cache:'no-store'});
   if(!response.ok)throw Error('保存用ファイル一覧 HTTP '+response.status);
@@ -43,6 +43,19 @@ save.onclick=async()=>{
    report(++done,files.length);
   }
   await cache.put(scope,await cache.match(new URL('index.html',scope)));
+  status.textContent='保存した素材とオフライン音声を確認中…';
+  await navigator.serviceWorker.ready;
+  const deadline=Date.now()+40000;
+  let verified=false;
+  while(Date.now()<deadline){
+   const controller=navigator.serviceWorker.controller;
+   if(controller){
+    const check=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(null);},8000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data);};controller.postMessage({type:'offline-status',audit:true},[channel.port2]);});
+    if(check?.version===version){if(check.missing?.length)throw Error('保存未完了：'+check.missing[0]);verified=true;break;}
+   }
+   await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  if(!verified)throw Error('更新の反映を確認できませんでした。通信できる状態でこの画面を開き直して再実行してください。');
   status.textContent='保存完了。オフラインで遊べます。';
  }catch(error){
   status.textContent=error.name==='QuotaExceededError'
