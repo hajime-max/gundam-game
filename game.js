@@ -488,7 +488,7 @@ function beginIntermission(){
   timer=setTimeout(finish,1600);
  };
  video.muted=muted;
- video.src='game-assets/video/preview-'+String(episode).padStart(2,'0')+'.mp4?v=412';
+ video.src='game-assets/video/preview-'+String(episode).padStart(2,'0')+'.mp4?v=41202';
  if(document.hidden)pause();else play();
 }
 window.addEventListener('message',event=>{const panel=$('arcade-results');if(event.origin===location.origin&&event.source===panel.contentWindow&&event.data?.type==='gundam-results-restart'&&(state==='clear'||state==='paused'&&pausedFrom==='clear')){openCustomMenu();}});
