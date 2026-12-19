@@ -228,7 +228,7 @@ root.createStageFive=function(api){
    if(!r.small&&(api.hammerDefense?.()?.power||0)>=3&&hammerStops(r.x,r.y,r.r,x,y,0)){destroyRock(r);continue;}
    const p=api.player(),dx=r.x-x,dy=r.y-y;
    const along=clamp(((p.x-x)*dx+(p.y-y)*dy)/(dx*dx+dy*dy||1),0,1);
-   if(Math.hypot(p.x-x-dx*along,p.y-y-dy*along)<r.r*.7+api.hitRadius())api.hit(r.small?12:24,1);
+   if(Math.hypot(p.x-x-dx*along,p.y-y-dy*along)<r.r*.7+api.hitRadius())api.hit(r.small?1:24,1);
   }
   rocks=rocks.filter(r=>!r.erased&&r.x>-100&&r.x<W+150&&r.y>-100&&r.y<H+150);
  }

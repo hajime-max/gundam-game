@@ -37,3 +37,6 @@ Object.assign(window.StageFourGeneratedArt,{"humanCoverContainer": {"uri": "asse
 window.GameSpriteMetadata.sheets["assets/sd-char-zaku-punches.png"]=[{"sx": 135, "sy": 211, "sw": 678, "sh": 521}, {"sx": 1055, "sy": 207, "sw": 585, "sh": 534}];
 
 Object.assign(window.StageFourGeneratedArt,{humanAmuroCover:{uri:"assets/sd-federation-container-cover.png",sx:1485,sy:90,sw:625,sh:565}});
+
+// Fixed crops from the adopted small meteor sheet; avoid per-device alpha scans.
+window.GameSpriteMetadata.sheets['assets/reentry-hot-rocks-six-small-v2.png']=[{sx:208,sy:241,sw:120,sh:81,bodyHeight:81},{sx:710,sy:246,sw:122,sh:67,bodyHeight:67},{sx:1201,sy:248,sw:125,sh:69,bodyHeight:69},{sx:205,sy:720,sw:123,sh:82,bodyHeight:82},{sx:710,sy:733,sw:112,sh:54,bodyHeight:54},{sx:1201,sy:720,sw:125,sh:77,bodyHeight:77}];

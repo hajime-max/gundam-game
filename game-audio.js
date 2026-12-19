@@ -2,14 +2,14 @@
 'use strict';
 let shared=null,voiceOutput=null,cleanVoiceOutput=null,mixOutput=null,mixGain=null,mixCompressor=null,safeMix=false;const buffers=new Map();
 function context(){if(!shared){const C=root.AudioContext||root.webkitAudioContext;if(!C)return null;shared=new C();}return shared;}
-function configureMix(){if(!mixGain)return;mixGain.gain.value=safeMix?.72:1;if(mixCompressor){mixCompressor.threshold.value=safeMix?-3:0;mixCompressor.knee.value=0;mixCompressor.ratio.value=safeMix?12:1;mixCompressor.attack.value=safeMix?0:.003;mixCompressor.release.value=.15;}}
+function configureMix(){if(!mixGain)return;mixGain.gain.value=safeMix?.72:.95;if(mixCompressor){mixCompressor.threshold.value=safeMix?-3:-1;mixCompressor.knee.value=0;mixCompressor.ratio.value=safeMix?12:20;mixCompressor.attack.value=0;mixCompressor.release.value=.15;}}
 function mixBus(c){if(mixOutput)return mixOutput;mixGain=c.createGain();if(c.createDynamicsCompressor){mixCompressor=c.createDynamicsCompressor();mixCompressor.connect(mixGain);mixOutput=mixCompressor;}else mixOutput=mixGain;mixGain.connect(c.destination);configureMix();return mixOutput;}
 function voiceBus(c){
  if(voiceOutput)return voiceOutput;
  // Boost quiet dialogue and soften peaks before they reach the output.
  const curve=new Float32Array(2049);
  for(let i=0;i<curve.length;i++){
-  const sample=(i/1024-1)*1.5;
+  const sample=(i/1024-1)*2.25;
   const magnitude=Math.abs(sample);
   curve[i]=Math.sign(sample)*(magnitude<=.8?magnitude:.8+.18*(1-Math.exp(-((magnitude-.8)/.18))));
  }
@@ -20,8 +20,9 @@ function voiceBus(c){
 }
 function cleanVoiceBus(c){
  if(cleanVoiceOutput)return cleanVoiceOutput;
- // Magellan clips are already mastered: preserve their waveform, with output headroom.
- cleanVoiceOutput=c.createGain();cleanVoiceOutput.gain.value=.9;cleanVoiceOutput.connect(mixBus(c));return cleanVoiceOutput;
+ // Keep mastered dialogue distinct, while boosting it through the same peak ceiling.
+ const curve=new Float32Array(2049);for(let i=0;i<curve.length;i++){const sample=(i/1024-1)*1.35,magnitude=Math.abs(sample);curve[i]=Math.sign(sample)*(magnitude<=.8?magnitude:.8+.18*(1-Math.exp(-((magnitude-.8)/.18))));}
+ cleanVoiceOutput=c.createWaveShaper();cleanVoiceOutput.curve=curve;cleanVoiceOutput.connect(mixBus(c));return cleanVoiceOutput;
 }
 function decode(src){if(buffers.has(src))return buffers.get(src);const promise=(async()=>{const c=context(),response=await fetch(src);if(!response.ok)throw Error('Audio HTTP '+response.status);const bytes=await response.arrayBuffer();return await new Promise((resolve,reject)=>{const result=c.decodeAudioData(bytes,resolve,reject);result?.then?.(resolve,reject);});})();buffers.set(src,promise);promise.catch(()=>buffers.delete(src));return promise;}
 class BufferedAudio{
