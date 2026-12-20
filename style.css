@@ -88,4 +88,8 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch
 .save-actions button{flex:1;min-height:44px;padding:8px;border:1px solid #547395;background:#0b2036;color:#d6eafa;font-weight:700;border-radius:5px;touch-action:manipulation}
 #save-ok{background:#9ce9ff;border-color:#c8faff;color:#091b2d}
 .save-actions button:disabled{opacity:.6}
-#intermission{z-index:3500!important}
+#intermission{position:fixed;inset:0;z-index:3500;background:#000;align-items:center;justify-content:center}
+#eyecatch-video{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#intermission button{position:absolute;z-index:1;min-height:44px;padding:8px 14px;touch-action:manipulation;font:600 13px sans-serif;background:#071426d9;border:1px solid #92cde788;color:#effbff;border-radius:6px}
+#eyecatch-skip{top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+#eyecatch-resume{bottom:12%;left:50%;transform:translateX(-50%)}
