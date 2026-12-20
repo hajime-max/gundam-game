@@ -1,0 +1,6 @@
+(function(root){'use strict';
+ const frames=[{"sx":37,"sy":103,"sw":405,"sh":210},{"sx":485,"sy":103,"sw":389,"sh":215},{"sx":925,"sy":98,"sw":370,"sh":228},{"sx":1369,"sy":90,"sw":332,"sh":252},{"sx":43,"sy":523,"sw":321,"sh":270},{"sx":491,"sy":519,"sw":308,"sh":280},{"sx":923,"sy":516,"sw":365,"sh":283},{"sx":1341,"sy":512,"sw":423,"sh":288}],sideWidth=405;
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
+ function drawDeparture(ctx,images,age,pose,duration=6){const atlas=images.whiteBaseTurn;if(!atlas)return false;const turnTime=duration*.36,turn=smooth(age/turnTime),away=smooth((age-turnTime)/(duration-turnTime));if(away>=1)return true;const position=turn*7,lo=Math.floor(position),hi=Math.min(7,lo+1),mix=position-lo,w=pose.w*Math.pow(1-away,1.45),x=pose.x+pose.w*.12*turn+pose.w*1.7*away,y=pose.y-pose.w*.04*turn-pose.w*.82*away;ctx.save();ctx.imageSmoothingEnabled=true;const draw=(index,alpha)=>{if(alpha<=0)return;const f=frames[index],scale=w/sideWidth;ctx.globalAlpha=alpha;ctx.drawImage(atlas.im,f.sx,f.sy,f.sw,f.sh,x-f.sw*scale/2,y-f.sh*scale/2,f.sw*scale,f.sh*scale);};draw(lo,1-mix);if(hi!==lo)draw(hi,mix);ctx.restore();return true;}
+ root.WhiteBaseArt={frames,sideWidth,drawDeparture};
+})(window);

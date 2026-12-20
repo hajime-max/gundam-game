@@ -1,7 +1,7 @@
 /* S4.3: illustrated harbor entry/interior, registered soldier frames and Magellan blockade. */
 'use strict';
 window.StageFourGeneratedArt=window.StageFourGeneratedArt||{};
-window.StageFourGeneratedArt.whiteBaseMainGunFiring={uri:'assets/white-base-deck-pink-beam-firing-v3.png',sx:0,sy:0,sw:2172,sh:724};
+window.StageFourGeneratedArt.whiteBaseMainGunFiring={uri:'assets/white-base-main-gun-v425.png',sx:0,sy:0,sw:2172,sh:724};
 window.StageFourGeneratedArt.duelCharThrow0={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:190,sy:50,sw:310,sh:300,bodyX:365,bodyBottom:330,bodyHeight:255};
 window.StageFourGeneratedArt.duelCharThrow1={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:702,sy:50,sw:310,sh:300,bodyX:877,bodyBottom:330,bodyHeight:255};
 window.StageFourGeneratedArt.duelCharThrow2={uri:'assets/sd-char-zaku-heat-hawk-throw-8frames.png',sx:190,sy:434,sw:310,sh:300,bodyX:365,bodyBottom:714,bodyHeight:255};
@@ -406,7 +406,7 @@ window.createStageFour=function(api){
   const gunY=floorY()/2;
   const blastAge=finale.phase==='fire'?finale.age-MAIN_GUN_AT:-1;
   const firing=blastAge>=0&&blastAge<MAIN_GUN_TRAVEL+.24,art=images.whiteBaseMainGunFiring;
-  if(firing&&art){const scale=350/2093;ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(art.im,0,0,2172,724,shipX-350/2-41*scale,gunY+22-644*scale/2-22*scale,2172*scale,724*scale);ctx.restore();}
+  if(firing&&art){const scaleX=350/1570,scaleY=(350*210/405)/690;ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(art.im,0,0,art.im.width,art.im.height,shipX-975*scaleX,gunY+22-345*scaleY,art.im.width*scaleX,art.im.height*scaleY);ctx.restore();}
   else sprite('whiteBase',shipX,gunY+22,350);
   if(blastAge>=0&&blastAge<MAIN_GUN_TRAVEL+.24){
    const muzzleX=shipX+51;

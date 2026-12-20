@@ -5,9 +5,9 @@ root.StageFiveArt={
  earlyCharArt:['assets/sd-char-zaku-actions.png',5,2],
  musaiLaunch:['assets/musai-background-missile-launch-4frames.png',2,2],
  depthMissile:['assets/musai-depth-approach-missile-8frames.png',4,2],
- shipRecover:['assets/white-base-cooling-to-normal-12frames.png',3,4],
+ shipRecover:['assets/white-base-recover-v425.png',3,4],
  suitRecover:['assets/sd-gundam-cooling-to-normal-12frames.png',4,3],
- shipCooling:['assets/white-base-bottom-up-cooling-12frames.png',3,4],
+ shipCooling:['assets/white-base-cooling-v425.png',3,4],
  moon:['assets/white-daytime-moon-lower-left-phase-v3.png',1,1],
  earth:['assets/earth-lower-screen-horizon-v2.png',1,1],
  landingSuit:['assets/sd-gundam-cooling-film-4frames.png',2,2],
@@ -18,7 +18,7 @@ root.StageFiveArt={
  entryGundam:['assets/gundam-atmospheric-reentry-heated-4frames-v2.png',2,2],
  entryZaku:['assets/zaku-atmospheric-reentry-heated-4frames-v2.png',2,2],
  burningZaku:['assets/zaku-reentry-disintegration-upper-left-12frames.png',4,3],
- entryWhiteBase:['assets/white-base-reentry-4frames.png',2,2],
+ entryWhiteBase:['assets/white-base-reentry-v425.png',2,2],
  bazookaChar:['assets/sd-char-zaku-bazooka-actions-12.png',4,3],
  lingeringBlast:['assets/bazooka-airburst-lingering-12frames.png',4,3],
  landingDeck:['assets/white-base-rear-landing-deck-v2.png',1,1]
@@ -439,7 +439,9 @@ root.createStageFive=function(api){
   const sheet=columns*rows>1,sw=sheet?a.im.width/columns:a.sw,sh=sheet?a.im.height/rows:a.sh;
   const sx=sheet?Math.floor(index%columns)*sw:a.sx,sy=sheet?Math.floor(index/columns)*sh:a.sy;
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(a.cleanAtlas||a.im,sx,sy,sw,sh,-width/2,-width*sh/sw/2,width,width*sh/sw);ctx.restore();
+  const body={entryWhiteBase:[.142,.18,.76,.66],shipCooling:[.22,.02,.70,.94],shipRecover:[.21,.03,.70,.94]}[name];
+  if(body){const [bx,by,bw,bh]=body,height=width*210/405,dx=width/(sw*bw),dy=height/(sh*bh);ctx.drawImage(a.cleanAtlas||a.im,sx,sy,sw,sh,-width/2-sw*bx*dx,-height/2-sh*by*dy,sw*dx,sh*dy);}
+  else ctx.drawImage(a.cleanAtlas||a.im,sx,sy,sw,sh,-width/2,-width*sh/sw/2,width,width*sh/sw);ctx.restore();
  }
  function label(text,x,y,size=18,color='#edf6ff'){ctx.save();ctx.fillStyle=color;ctx.font=size+'px sans-serif';ctx.textAlign='center';ctx.fillText(text,x,y);ctx.restore();}
  function heated(){return ['lastZaku','burnup','descent','cooling','breakthrough'].includes(phase);}
