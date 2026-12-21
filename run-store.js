@@ -22,7 +22,7 @@ async function transact(mode,action){
  }finally{db.close()}
 }
 function valid(s){
- return s?.format===1&&Number.isInteger(s.stageNumber)&&s.stageNumber>=1&&s.stageNumber<=8&&
+ return s?.format===1&&Number.isInteger(s.stageNumber)&&s.stageNumber>=1&&s.stageNumber<=9&&
   Number.isFinite(s.time)&&Number.isFinite(s.player?.x)&&Number.isFinite(s.player?.y)&&s.custom&&s.audio&&
   Array.isArray(s.enemies)&&Array.isArray(s.shots)&&Array.isArray(s.bullets);
 }

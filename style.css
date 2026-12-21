@@ -93,3 +93,14 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch
 #intermission button{position:absolute;z-index:1;min-height:44px;padding:8px 14px;touch-action:manipulation;font:600 13px sans-serif;background:#071426d9;border:1px solid #92cde788;color:#effbff;border-radius:6px}
 #eyecatch-skip{top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
 #eyecatch-resume{bottom:12%;left:50%;transform:translateX(-50%)}
+.stage9-counter .burner-control{display:flex!important}
+.stage9-counter .mobile-actions{gap:10px}
+@media(max-width:900px),(any-pointer:coarse){.stage9-counter .powerbar{width:calc(100% - 188px)}}
+.stage9-defense #power{display:flex;gap:8px;align-items:center}
+.stage9-defense #power .cannon-name{flex:0 1 auto;font-weight:bold;color:#fff0be;border:0;white-space:nowrap;background:transparent}
+.stage9-defense #power .cannon-track{flex:1;height:7px;padding:0;background:#142637;border:0;overflow:hidden}
+.stage9-defense .cannon-track i{display:block;height:100%;background:#ffcf62;transform-origin:left}
+.stage9-defense #power .cannon-status{flex:0 0 72px;white-space:nowrap;border-color:#ffdb8a;color:#ffe9a0;background:#241d15}
+
+.stage9-scene .mobile-actions,.stage9-scene .powerbar,.stage9-scene #player-hud{opacity:0;pointer-events:none;transition:opacity .4s}
+.stage9-scene .mobile-actions button{pointer-events:none}

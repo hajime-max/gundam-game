@@ -38,9 +38,29 @@ root.createStageSeven=function(api){
   if(a.clock<=0){a.previous=a.key;a.blend=0;a.clock=.95+Math.random()*.95;a.age=0;const supine=bottom&&Math.random()<.4,prone=!supine&&Math.random()<.32;const pool=isChar?(dy< -65?[4,1,6]:dy>65?[0,1,6]:[0,1,6,7]):(dy< -65?[2,6,1]:dy>65?[3,7,1]:[0,1,7]);let frame=pool[Math.floor(Math.random()*pool.length)];const extra=isChar&&!prone&&!supine&&Math.random()<.45;if(extra){const choices=dy< -65?[3,6]:dy>65?[0,7,1]:[0,1,4];frame=choices[Math.floor(Math.random()*choices.length)];}a.key={sheet:(isChar?'char':'gundam')+(supine?'Supine':prone?'Prone':extra?'AirExtra':'Air'),frame:supine?(dy< -65?4:0):prone?(dy>65?4:0):frame,prone,supine,horizontal:prone||supine};}
   return a;
  }
- function drawAirPose(a,x,y,isChar,mirror,alpha=1){if(!a?.key)return false;const base=images['stage7_'+(isChar?'charAir':'gundamAir')+'0'];if(!base)return false;
-  const draw=(k,opacity)=>{if(!k||opacity<=0)return;const index=k.frame+(k.horizontal||k.prone?Math.floor(a.age/.18)%4:0),f=images['stage7_'+k.sheet+index];if(!f)return;const ratio=k.horizontal||k.prone?base.im.width/f.im.width:1,scale=60/base.sh*ratio;ctx.save();ctx.translate(x,y);if(mirror)ctx.scale(-1,1);ctx.globalAlpha=alpha*opacity;ctx.imageSmoothingEnabled=false;ctx.drawImage(f.im,f.sx,f.sy,f.sw,f.sh,-f.sw*scale/2,-f.sh*scale/2,f.sw*scale,f.sh*scale);ctx.restore();};
-  if(a.previous&&a.blend<1)draw(a.previous,1-a.blend);draw(a.key,a.previous?a.blend:1);return true;
+ function validAirFrame(f){
+  return f?.im && f.sw>1 && f.sh>1 && f.sx>=0 && f.sy>=0 &&
+   f.sx+f.sw<=f.im.width && f.sy+f.sh<=f.im.height;
+ }
+ function drawAirPose(a,x,y,isChar,mirror,alpha=1){
+  if(!a?.key)return false;
+  const base=images['stage7_'+(isChar?'charAir':'gundamAir')+'0'];
+  if(!validAirFrame(base))return false;
+  const frame=k=>images['stage7_'+k.sheet+(k.frame+(k.horizontal||k.prone?Math.floor(a.age/.18)%4:0))];
+  const current=frame(a.key),previous=a.previous&&a.blend<1&&frame(a.previous);
+  // Never fade a good frame into an empty crop. Let the ordinary suit renderer take over.
+  if(!validAirFrame(current))return false;
+  const draw=(k,f,opacity)=>{
+   if(opacity<=0)return;
+   const ratio=k.horizontal||k.prone?base.im.width/f.im.width:1,scale=60/base.sh*ratio;
+   ctx.save();ctx.translate(x,y);if(mirror)ctx.scale(-1,1);
+   ctx.globalAlpha=alpha*opacity;ctx.imageSmoothingEnabled=false;
+   ctx.drawImage(f.im,f.sx,f.sy,f.sw,f.sh,-f.sw*scale/2,-f.sh*scale/2,f.sw*scale,f.sh*scale);ctx.restore();
+  };
+  const blend=validAirFrame(previous)?a.blend:1;
+  if(blend<1)draw(a.previous,previous,1-blend);
+  draw(a.key,current,blend);
+  return true;
  }
  function coreLaunchAngle(){const u=clamp((launchTime-3)/8,0,1);return -Math.PI/9*u*u*(3-2*u);}
  function drawCoreCatapult(){const a=images.stage7_catapult;if(!a)return;const w=1050,scale=w/a.sw,h=a.sh*scale,flight=Math.max(0,launchTime-13.9);ctx.save();ctx.translate(CORE_PAD_X-Math.min(450,flight*65),H*.57+Math.min(190,flight*28));ctx.rotate(coreLaunchAngle());ctx.imageSmoothingEnabled=false;ctx.drawImage(a.im,a.sx+a.sw*.84,a.sy+a.sh*.58,a.sw*.16,a.sh*.42,-w*.145,-h*.355,w*.16,h*.42);ctx.restore();}
@@ -119,13 +139,13 @@ root.createStageSeven=function(api){
  }
  function drawSmoke(x,y){ctx.save();ctx.fillStyle='#484b5288';for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(x+Math.sin(totalAge*3+i)*9,y-20-i*10,4+i*2,0,Math.PI*2);ctx.fill();}ctx.restore();}
  const landingMetrics=[{"cx":261,"top":64,"bottom":330},{"cx":707,"top":64,"bottom":345},{"cx":1142,"top":82,"bottom":374},{"cx":1580,"top":109,"bottom":381},{"cx":248,"top":561,"bottom":826},{"cx":688.5,"top":564,"bottom":829},{"cx":1141,"top":555,"bottom":816},{"cx":1586.5,"top":540,"bottom":816}];
- function drawCharLanding(e){const age=phase==='charLanding'?phaseAge:8,index=age<1?0:age<2.4?1:age<5?2:age<5.3?3:age<5.9?4:age<6.6?5:age<7.3?6:7,f=images['stage7_charLanding'+index];if(!f)return false;const m=landingMetrics[index],base=landingMetrics[7],scale=60/(base.bottom-base.top);ctx.save();ctx.translate(e.x,e.y+30);if(ending?.mirror)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(f.im,f.sx,f.sy,f.sw,f.sh,(f.sx-m.cx)*scale,(f.sy-m.bottom)*scale,f.sw*scale,f.sh*scale);ctx.restore();return true;}
+ function drawCharLanding(e){const age=phase==='charLanding'?phaseAge:8,index=age<1?0:age<2.4?1:age<5?2:age<5.3?3:age<5.9?4:age<6.6?5:age<7.3?6:7,f=images['stage7_charLanding'+index];if(!validAirFrame(f))return false;const m=landingMetrics[index],base=landingMetrics[7],scale=60/(base.bottom-base.top);ctx.save();ctx.translate(e.x,e.y+30);if(ending?.mirror)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(f.im,f.sx,f.sy,f.sw,f.sh,(f.sx-m.cx)*scale,(f.sy-m.bottom)*scale,f.sw*scale,f.sh*scale);ctx.restore();return true;}
  function drawEnemy(e){if(!e.stage7Kind)return false;const depth=e.depth??1;if(e.stage7Kind==='char'){if(['charLanding','conversation','fade'].includes(phase)&&drawCharLanding(e)){if(e.damaged)drawSmoke(e.x,e.y);return true;}const air=(e.launchPreview||['fall','landing','shipExit','charDescent'].includes(phase))&&drawAirPose(e.airPose,e.x,e.y,true,api.player().x>e.x);const a=images.charZaku;if(a&&!air){ctx.save();ctx.translate(e.x,e.y);if(api.player().x>e.x)ctx.scale(-1,1);sprite('charZaku',0,0,64*a.sw/a.sh);ctx.restore();}if(e.damaged)drawSmoke(e.x,e.y);}
   else{paint(e.stage7Kind==='komusai'?'komusai':'dopp',e.x,e.y,(e.stage7Kind==='komusai'?170:48)*depth,e.hidden?.5:1,e.chaseEnemy?e.stage7Kind==='dopp':e.front?(e.stage7Kind==='dopp'?!e.hidden:e.hidden):e.turnAge!==undefined?e.side>0:e.side<0,e.chaseEnemy?0:e.front?(e.hidden?Math.PI/9:-Math.PI/9):e.turnAge!==undefined?Math.sin(clamp(e.turnAge/1.1,0,1)*Math.PI)*Math.PI/3:0);if(e.disabled)drawSmoke(e.x,e.y);}return true;}
  function drawPlayer(alpha=1){if(locked())alpha=1;const p=api.player();if(['refit','shipExit','charDescent','charLanding','conversation','fade'].includes(phase))return true;const hiddenScale=phase==='return'?1-.35*clamp(returnTime/6.8,0,1):phase==='finalDock'?1-(()=>{const u=clamp(phaseAge/8,0,1);return u*u*(3-2*u);})():phase==='landing'?ending.scale:1;
   if(corePhase()){paint('core',p.x,p.y,65*hiddenScale,alpha,false,phase==='launch'?coreLaunchAngle():flightAngle());return true;}
   if((['fall','landing'].includes(phase)||phase==='relaunch'&&phaseAge>.7)&&!p.melee){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(aimBank);ctx.scale(hiddenScale,hiddenScale);const drawn=drawAirPose(playerPose,0,0,false,phase==='fall'?facing()<0:false,alpha);ctx.restore();if(drawn)return true;}
-  const suit=api.playerSuit?.()||(p.laser?'gundam':p.missile?'gundamBazooka':'gundamUnarmed'),a=images[suit]||images.gundamUnarmed;if(!a)return false;ctx.save();ctx.translate(p.x,p.y);if(facing()<0)ctx.scale(-1,1);sprite(suit,0,0,65*(images.zaku?images.zaku.sh/images.zaku.sw:1)*a.sw/a.sh*hiddenScale,alpha);ctx.restore();return true;
+  const suit=api.playerSuit?.()||(p.laser?'gundam':p.missile?'gundamBazooka':'gundamUnarmed'),a=images[suit]||images.gundamUnarmed;if(!a)return false;ctx.save();ctx.translate(p.x,p.y);if(facing()<0)ctx.scale(-1,1);sprite(images[suit]?suit:'gundamUnarmed',0,0,65*(images.zaku?images.zaku.sh/images.zaku.sw:1)*a.sw/a.sh*hiddenScale,alpha);ctx.restore();return true;
  }
  function beamAim(x=api.player().x,y=api.player().y){if(phase!=='fall'||locked())return null;if(char&&!char.retreated){const target=swap?{x:char.x,y:char.y}:char.x>20&&char.x<W-20&&char.y>20&&char.y<H-20?char:(()=>{const r=rect(charArea);return {x:r.x+r.w/2,y:r.y+r.h/2};})();return Math.atan2(target.y-y,target.x-x);}const targets=api.enemies().filter(e=>e.stage7Kind&&e.hp>0&&!e.hidden&&!e.damaged&&!e.retreated&&e.x>20&&e.x<W-20&&e.y>20&&e.y<H-20);targets.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));return targets.length?Math.atan2(targets[0].y-y,targets[0].x-x):null;}
 
