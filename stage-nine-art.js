@@ -1,11 +1,7 @@
 (function(root){
 'use strict';
-// Reuse the approved suits, wasteland, land vehicles and carrier. The cannon
-// sheet needs an asymmetric crop because its muzzle fire spills into cell 3.
-root.StageNineArt={
- garma:'assets/sd-dopp-garma-red-anime-v4.png',
- cannon:'game-assets/guncannon/actions.png'
-};
+// Ground support sheets are already loaded with the Episode 8 artwork.
+root.StageNineArt={garma:'assets/sd-dopp-garma-red-anime-v4.png'};
 root.createNineArt=function(api){
  const {W,H,ctx,images}=api;
  const TAU=Math.PI*2,SUIT=55,clamp=x=>Math.max(0,Math.min(1,x));
@@ -19,7 +15,6 @@ root.createNineArt=function(api){
   groundGundamAction6:{sx:775,sy:442,sw:324,sh:266,bodyX:888,bodyHeight:259},
   groundZakuAction5:{sx:353,sy:452,sw:356,sh:251,bodyX:567,bodyHeight:239}
  };
- const SHOT={sx:460,sy:194,sw:332,sh:274,bodyX:577,bodyBottom:462,bodyHeight:273};
  function ellipse(x,y,rx,ry,color){
   ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,TAU);ctx.fill();
  }
@@ -63,16 +58,20 @@ root.createNineArt=function(api){
   ellipse(x,y,r*1.6,r,'#ff862d77');ellipse(x,y,r*.87,r*.6,'#ffdb51');
   ellipse(x,y,r*.5,r*.36,'#fffde6');
  }
+ function supportPose(key,index,x,y){
+  return root.GroundSupportArt.draw(ctx,images,key,index,x,y+SUIT/2,SUIT);
+ }
  function cannon(unit,s,player){
-  const {x,y}=unit,shot=player?s.cooldown>.67:unit.flash>0;
-  const moving=player?s.moving:s.phase==='swap'&&s.t<3.4||s.phase==='ending'&&s.moving;
-  const step=moving?Math.sin((player?s.walk:s.t)*17):0;
+  const {x,y}=unit,swap=s.phase==='swap',home=s.phase==='ending';
+  const moving=player?s.moving:swap&&s.t<3.4||home&&s.moving||s.phase==='counter';
+  const reverse=player?s.reverse:swap&&s.departure.x>168;
+  const since=player ? .9-s.cooldown : s.age-unit.firedAt;
+  const firing=(player||s.phase==='counter')&&since>=0&&since<.58;
+  const key=firing?'kaiFire':moving&&reverse?'kaiReverse':'kaiWalk';
+  const frame=firing?root.GroundSupportArt.fireFrame(since):moving?Math.floor((player?s.walk:s.t)*9)%8:0;
   shadow(x,y+26,24);
-  if(moving)dust(x-15,y+24,s.t);
-  if(!shot||!suit('stage9_cannon',x-1,y+.8*step,SUIT,false,SHOT)){
-   suit('guncannon',x,y+1.1*step,SUIT);
-  }
-  if(shot){flare(x+20,y-23,5);flare(x+34,y-19,6);}
+  if(moving)dust(x+(reverse?15:-15),y+24,s.t);
+  if(!supportPose(key,frame,x,y))suit('guncannon',x,y,SUIT);
   if(player){
    // Two illuminated cartridge slots close to the sightline. Readiness changes
    // only with the actual reload, including when firing as soon as it finishes.
@@ -86,17 +85,66 @@ root.createNineArt=function(api){
   }
  }
  function tank(unit,s){
-  const {x,y}=unit;
-  shadow(x,y+25,30);
-  if(s.phase==='ending'&&s.moving)dust(x-20,y+24,s.t);
-  suit('guntank',x-(unit.flash>0?2:0),y,54);
-  if(unit.flash>0){flare(x+12,y-27,8);flare(x+27,y-21,9);}
+  const {x,y}=unit,home=s.phase==='ending';
+  const moving=home?s.moving:s.phase==='counter';
+  const reverse=home&&moving&&s.home[1].x>426;
+  const since=s.age-unit.firedAt;
+  const firing=(s.phase==='defense'||s.phase==='counter')&&since>=0&&since<1.13;
+  const key=firing?'tankFire':reverse?'tankReverse':'tankDrive';
+  const frame=firing?(since<.1?3:since<.23?4:since<.43?5:since<.63?6:7):moving?Math.floor(s.t*10)%8:0;
+  shadow(x,y+26,30);
+  if(moving)dust(x-20,y+24,s.t);
+  if(!supportPose(key,frame,x,y))suit('guntank',x,y,SUIT);
+ }
+ // The far sky and two cloud layers move at different depths. All positions
+ // below are world coordinates; the caller has already translated the camera.
+ function highSky(lift){
+  const sky=images.stage6_sky?.im;
+  if(sky){
+   const top=-lift-180+Math.min(180,lift*.18);
+   // Keep the painted horizon out of frame at all altitudes.
+   const height=Math.min(-top+1,H+182);
+   ctx.drawImage(sky,0,0,sky.width,sky.height*.55*height/(H+182),0,top,W,height);
+  }else{
+   ctx.fillStyle='#287feb';ctx.fillRect(0,-lift,W,Math.min(lift,H)+1);
+  }
+ }
+ function airLayers(s,lift){
+  // Blend both paintings into the same blue over the top of the cliffs.
+  if(lift<H+300){
+   const depth=Math.min(48,lift);
+   const haze=ctx.createLinearGradient(0,-300,0,depth);
+   haze.addColorStop(0,'#2882eb00');
+   haze.addColorStop(295/(300+depth),'#2882eb');
+   haze.addColorStop((300+depth*.1)/(300+depth),'#2882eb');
+   haze.addColorStop(1,'#2882eb00');
+   ctx.fillStyle=haze;ctx.fillRect(0,-300,W,300+depth);
+  }
+  for(let layer=0;layer<2;layer++){
+   const near=layer===1,period=W+660;
+   const travel=s.scroll*(near?.62:.21)+s.age*(near?33:14);
+   for(let i=0;i<(near?6:8);i++){
+    const y=(near?-145-i*158:-58-i*76)-lift*(near?.1:.55);
+    const w=(near?420:175)+(i*83)%(near?220:130);
+    if(y+lift<-w*.2||y+lift>H+w*.2)continue;
+    const x=((i*719+layer*463-travel)%period+period)%period-330;
+    image('stage6_clouds',x,y,w,i%2===0,0,near?.58:.32);
+   }
+  }
+  for(let i=0;i<36;i++){
+   const y=-32-i*33;
+   if(y+lift<0||y+lift>H)continue;
+   const x=(i*359-(s.scroll*1.3+s.age*(74+i%4*19))%(W+80)+W+80)%(W+80)-40;
+   streak(x,y,x+8+i%5*6,y,'#f2fcff44',1.4);
+  }
  }
  function terrain(s){
+  const lift=s.camera||0;
+  if(lift>0)highSky(lift);
   const texture=images.stage6_wilderness?.im;
-  ctx.fillStyle='#84c8ec';ctx.fillRect(0,0,W,H);
+  if(!texture){ctx.fillStyle='#84c8ec';ctx.fillRect(0,0,W,H);}
   // Mirror successive sections to keep the cliffs continuous at their joins.
-  if(texture){
+  if(texture&&lift<H){
    const w=Math.round(H*texture.width/texture.height);
    const travel=s.scroll+270,offset=Math.floor(travel%w),base=Math.floor(travel/w);
    for(let i=0;i<2;i++){
@@ -105,6 +153,7 @@ root.createNineArt=function(api){
     ctx.drawImage(texture,0,0,w,H);ctx.restore();
    }
   }
+  if(lift>0)airLayers(s,lift);
   for(let i=0;i<3;i++){
    const period=W+600,travel=s.age*(i===1?11:7)+s.scroll*.15;
    const x=(period+(i*630+430-travel)%period)%period-300;
@@ -174,12 +223,14 @@ root.createNineArt=function(api){
   if(e.retreated||e.hp<=0)return true;
   const right=e.facing>0;
   switch(e.stage9Kind){
-   case 'tank':
-    shadow(e.x,e.y+17,32);
-    image('stage6_magella',e.x,e.y,74,right);
+   case 'tank':{
+    const width=root.GroundSupportArt.magellaWidth(SUIT,false);
+    shadow(e.x,e.y+Math.round(width*.23),width*.41);
+    image('stage6_magella',e.x,e.y,width,right);
     break;
+   }
    case 'top':
-    image('stage6_magellaTop',e.x,e.y,63,right,e.bank||0);
+    image('stage6_magellaTop',e.x,e.y,root.GroundSupportArt.magellaWidth(SUIT,true),right,e.bank||0);
     break;
    case 'dopp':case 'garma':
     aircraft(e);break;
@@ -250,7 +301,8 @@ root.createNineArt=function(api){
     streak(x-4,y,x+4,y,'#fff1b8',2);
     streak(x,y-4,x,y+4,'#fff1b8',2);
    }
-   const {x,y}=b;
+   const blend=1-clamp(b.age/.08);
+   const x=b.x+(b.muzzleDX||0)*blend,y=b.y+(b.muzzleDY||0)*blend;
    ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b.vy,b.vx));
    const color=b.owner==='player'?'#ffb32d':'#7debff';
    streak(-25,0,0,0,b.owner==='player'?'#ff58097f':'#24a1ff81',7);
@@ -321,7 +373,7 @@ root.createNineArt=function(api){
   const color=low?'#ffb061':s.flying?'#93fbff':'#a8fd9a';
   const x=W-230,y=Math.min(461,s.bottom-93);
   ctx.save();
-  const p=api.player();const nearMeter=u=>Math.abs(u.y-y-20)<58&&u.x>x-27;
+  const p=api.player();const nearMeter=u=>Math.abs(u.y+(s.camera||0)-y-20)<58&&u.x>x-27;
   if(nearMeter(p)||api.enemies().some(nearMeter))ctx.globalAlpha*=.42;
   panel(x,y,204,42,color);
   label(s.flying?'B  噴射中':s.falling?'B  降下中':fuel<12&&s.grounded>=.5?'B  燃料回復':'B  飛行',x+11,y+17,color,16);
@@ -333,19 +385,21 @@ root.createNineArt=function(api){
   ctx.restore();
   const boss=s.deepGarma||api.enemies().find(e=>e.stage9Kind==='garma'&&e.hp>0);
   if(boss){
+   ctx.save();
+   if(Math.abs(boss.x-W/2)<196&&Math.abs(boss.y+(s.camera||0)-57)<49)ctx.globalAlpha*=.35;
    panel(W/2-155,34,310,46,'#ffa688');
    label('ガルマ専用ドップ',W/2-141,54,'#ffe9d6',17);
    label(s.deepGarma?(s.deepGarma.mode==='arrive'?'接近中':'旋回中'):'HP  '+Math.ceil(boss.hp),W/2+139,54,s.deepGarma?'#ffdd88':'#fff4ec',17,'right');
    progress(W/2-141,69,280,boss.hp/(boss.max||40),'#ff9d76');
+   ctx.restore();
   }
   communication(s.t,0,3.4,'カイ','空の敵は俺が引き受ける！');
-  communication(s.t,3.5,6.8,'飛行','Bで噴射、もう一度押すと降下');
+  communication(s.t,3.5,6.8,'飛行','Bで離陸、上操作で上昇。再度Bで降下');
   if(boss)communication(s.t,35,38.5,'ガルマ','直掩隊は散開。私が前へ出る。');
   if(s.retreat)communication(s.retreat.age,.97,3.95,'ガルマ','エンジンが……。各機、離脱しろ！');
  }
  function drawOverlay(s){
   ctx.save();
-  artillery(s);
   const radioY=Math.min(542,s.bottom-8);
   if(s.phase==='defense')defenseHUD(s);
   if(s.phase==='counter')flightHUD(s);
@@ -361,6 +415,7 @@ root.createNineArt=function(api){
   }
   ctx.restore();
  }
- return {drawBackdrop,drawEnemy,drawPlayer,drawOverlay};
+ return {drawBackdrop,drawEnemy,drawPlayer,drawArtillery:artillery,drawOverlay,
+  muzzleOffsets:tank=>root.GroundSupportArt.muzzles(tank?'tankFire':'kaiFire',SUIT)};
 };
 })(window);

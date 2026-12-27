@@ -24,8 +24,14 @@ const waves={
  ]
 };
 
-root.createNineCombat=function(api){
+root.createNineCombat=function(api,muzzleOffsets){
  const {W,H}=api;
+ // Aircraft climb into the new combat band at a finite rate. Ground units
+ // and projectiles always stay on their own world trajectories.
+ function followBand(e,s,dt){
+  const band=e.band||0;
+  e.band=band+clamp((s.camera||0)-band,-400*dt,400*dt);
+ }
  const visible=e=>live(e)&&e.x>10&&e.x<W-10;
  const add=(kind,x,y,options={})=>{
   const size=sizes[kind];
@@ -51,10 +57,10 @@ root.createNineCombat=function(api){
    for(let i=0;i<3;i++){
     const laneY=128+(index%3)*55+[0,-50,45][i];
     const diveY=s.top+36+[0,-67,59][i];
-    add('dopp',W+40+78*i,laneY,{slot:i,formation,lane:laneY,diveY,vx:-186});
+    add('dopp',W+40+78*i,laneY-(s.camera||0),{band:s.camera||0,slot:i,formation,lane:laneY,diveY,vx:-186});
    }
   }else if(air==='garma'){
-   s.deepGarma=add('garma',W*.88,90,{hidden9:true,depth:.19,mode:'arrive',clock:0,pass:0});
+   s.deepGarma=add('garma',W*.88,90-(s.camera||0),{band:s.camera||0,hidden9:true,depth:.19,mode:'arrive',clock:0,pass:0});
   }
  }
  function schedule(s,dt){
@@ -140,10 +146,11 @@ root.createNineCombat=function(api){
  }
  function doppHeight(e,t){
   const u=clamp((t-.95-e.slot*.22)/5.25,0,1);
-  return mix(e.lane,e.diveY,Math.sin(u*Math.PI)**2);
+  return mix(e.lane,e.diveY,Math.sin(u*Math.PI)**2)-(e.band||0);
  }
- function aircraft(e,dt){
+ function aircraft(e,s,dt){
   if(e.stage9Kind==='dopp'){
+   followBand(e,s,dt);
    e.x+=e.vx*dt;
    const y=doppHeight(e,e.age);
    e.bank=-Math.atan2(y-e.y,Math.max(1,490*dt));
@@ -173,8 +180,9 @@ root.createNineCombat=function(api){
   if(!e)return;
   e.clock+=dt;e.age+=dt;
   if(e.mode==='arrive'){
+   followBand(e,s,dt);
    const u=smooth(e.clock/1.5);
-   e.depth=mix(.19,1,u);e.x=W*(.88-.15*u);e.y=90+158*u;e.bank=-.2*(1-u);
+   e.depth=mix(.19,1,u);e.x=W*(.88-.15*u);e.y=90+158*u-e.band;e.bank=-.2*(1-u);
    if(e.clock>=1.5-1e-6)expose(s,e,true);
    return;
   }
@@ -200,24 +208,26 @@ root.createNineCombat=function(api){
   });
  }
  function patrol(e,p,s,dt){
+  const band=s.camera||0,screenY=e.y+band;
   const incoming=threatened(e);
+  if(e.goal&&(e.goal.y+band<35||e.goal.y+band>s.bottom))e.goal=null;
   if(e.turnIn<=0&&incoming&&e.gunsIn>.5){
    e.mode='depart';e.clock=0;e.origin={x:e.x,y:e.y};
-   e.returnY=e.y>H*.45?H*.21:s.top+46;
+   e.turnBand=band;e.returnY=(screenY>H*.45?H*.21:s.top+46)-band;
    return;
   }
   const lined=Math.abs(p.y-e.y)<38&&e.x>p.x;
   if(e.evade<=0&&e.gunsIn>.9&&(incoming||lined)){
    e.goal={x:clamp(e.x+(e.x>W*.8?-130:130),W*.42,W*.9),
-    y:e.y>H*.44?H*.2:s.top+70};
+    y:(screenY>H*.44?H*.2:s.top+70)-band};
    e.evade=1;
   }
-  // Before every other salvo, descend into reach of a grounded pilot.
+  // Before every other salvo, close on the pilot's altitude.
   if(e.gunsIn<1.25&&e.pass%2===1){
-   e.goal={x:clamp(p.x+375,W*.47,W*.87),y:clamp(p.y,s.top,s.bottom-12)};
+   e.goal={x:clamp(p.x+375,W*.47,W*.87),y:clamp(p.y,band?35-band:s.top,s.bottom-12)};
   }
   if(!e.goal){
-   e.goal={x:e.x>W*.72?W*.47:W*.88,y:e.y>H*.42?H*.16:s.top+80};
+   e.goal={x:e.x>W*.72?W*.47:W*.88,y:(screenY>H*.42?H*.16:s.top+80)-band};
   }
   const {x,y}=e.goal;
   if(Math.abs(x-e.x)>8)e.facing=x>e.x?1:-1;
@@ -228,7 +238,7 @@ root.createNineCombat=function(api){
   e.clock+=dt;e.gunsIn-=dt;e.crossIn-=dt;e.turnIn-=dt;e.evade-=dt;
   if(e.mode==='depart'){
    const u=smooth(e.clock/.6);
-   e.x=mix(e.origin.x,W*.72,u*.4);e.y=mix(e.origin.y,H*.22,u*.43);
+   e.x=mix(e.origin.x,W*.72,u*.4);e.y=mix(e.origin.y,H*.22-(e.turnBand||0),u*.43);
    e.depth=1-.59*u;e.bank=-.48*Math.sin(u*Math.PI*.5);
    if(e.clock>=.6-1e-6){
     const list=api.enemies(),index=list.indexOf(e);
@@ -250,9 +260,16 @@ root.createNineCombat=function(api){
    e.x=clamp(e.x+e.facing*dt*35,64,W-64);
    e.bank=0;
    if(e.clock>=1){e.mode='patrol';e.goal=null;}
+  }else if(e.y+(s.camera||0)<25||e.y+(s.camera||0)>s.bottom+5){
+   // Rejoin smoothly after a steep climb or dive before starting a new attack.
+   e.goal=null;
+   const y=clamp(p.y,55-(s.camera||0),s.bottom-12);
+   const x=clamp(e.x,W*.35,W*.88);
+   e.bank=clamp((y-e.y)/450,-.35,.35)*e.facing;
+   towards(e,x,y,490,dt);
   }else if(e.crossIn<=0){
    e.mode='sweepIn';e.clock=0;e.crossIn=9;e.gunsIn=4;
-   e.crossY=clamp(p.y,85,s.bottom);e.origin={x:e.x,y:e.y};
+   e.crossY=clamp(p.y,s.camera?35-s.camera:85,s.bottom);e.origin={x:e.x,y:e.y};
    e.edge=e.x>W*.5?W-105:105;e.facing=e.edge>W*.5?-1:1;
   }else if(e.gunsIn<=0){
    e.facing=p.x>e.x?1:-1;
@@ -276,7 +293,7 @@ root.createNineCombat=function(api){
    const u=smooth((e.age-1)/3);
    e.bank=-.48*e.facing*Math.sin(u*Math.PI);
    e.x=e.startX+e.facing*W*.36*u;
-   e.y=mix(e.startY,55,u);e.depth=e.startDepth*(1-u);
+   e.y=mix(e.startY,e.endY??55,u);e.depth=e.startDepth*(1-u);
   }
   for(const a of e.smoke){a.age+=dt;a.y-=dt*18;a.x-=dt*32;}
   e.smoke=e.smoke.filter(a=>a.age<1.5);
@@ -289,8 +306,11 @@ root.createNineCombat=function(api){
 
  function firePair(s,actor,owner,target){
   const tank=owner==='tank',manual=owner==='player';
-  if(!manual)actor.flash=.3;
+  if(!manual)actor.firedAt=s.age;
+  // Keep the original trajectories, including point-blank hits. Only the first
+  // few rendered frames bridge the gap from the new guns to the old arc.
   const muzzles=tank?[[12,-27],[27,-21]]:[[16,-23],[31,-19]];
+  const tips=muzzleOffsets?.(tank)||muzzles;
   for(let i=0;i<2;i++){
    const x=actor.x+muzzles[i][0],y=actor.y+muzzles[i][1];
    let targetX,targetY,flight,gravity;
@@ -308,6 +328,7 @@ root.createNineCombat=function(api){
     targetX=x+vx*flight;
    }
    s.shells.push({x,y,vx,vy,gravity,r:5,age:0,flight,targetX,targetY,owner,
+    muzzleDX:tips[i][0]-muzzles[i][0],muzzleDY:tips[i][1]-muzzles[i][1],
     radius:manual?55:tank?65:50,damage:manual?3:2});
   }
   api.supportShot?.();
@@ -362,14 +383,12 @@ root.createNineCombat=function(api){
    all.find(e=>e.stage9Kind==='zaku');
  }
  function support(s,dt){
-  s.tank.flash=Math.max(0,(s.tank.flash||0)-dt);
   s.tankAt??=8;
   if(s.age>=s.tankAt-1e-6){
    const target=tankTarget();
    if(target){firePair(s,s.tank,'tank',target);s.tankAt=s.age+8;}
   }
   if(s.phase!=='counter')return;
-  s.cannon.flash=Math.max(0,(s.cannon.flash||0)-dt);
   s.cannonAt??=5;
   if(s.t>=s.cannonAt-1e-6){
    const target=cannonTarget(s);
@@ -384,7 +403,7 @@ root.createNineCombat=function(api){
   api.score(points[kind]);api.material(e);
   if(kind==='garma'){
    api.explode?.(e.x,e.y,'#ffbd71',14,'zaku');
-   s.retreat={x:e.x,y:e.y,startX:e.x,startY:e.y,depth:e.depth,startDepth:e.depth,
+   s.retreat={x:e.x,y:e.y,startX:e.x,startY:e.y,endY:Math.min(e.y,55-(s.camera||0)),depth:e.depth,startDepth:e.depth,
     bank:e.bank,facing:e.facing,age:0,smoke:[],smokeClock:0,stage9Kind:'garma',size:e.size};
    for(const dx of [-44,0,44])api.capsule(e.x+dx,e.y);
    return true;
@@ -413,10 +432,10 @@ root.createNineCombat=function(api){
    if(!live(e))continue;
    e.age+=dt;
    if(e.stage9Kind==='garma')garma(e,p,s,dt);
-   else if(e.stage9Kind==='dopp'||e.stage9Kind==='top')aircraft(e,dt);
+   else if(e.stage9Kind==='dopp'||e.stage9Kind==='top')aircraft(e,s,dt);
    else ground(e,p,s,dt);
    if(e.hidden9)continue;
-   if(e.x< -70||e.y< -60||e.stage9Kind==='top'&&e.x>W+70){
+   if(e.x< -70||e.stage9Kind==='top'&&(e.y< -60-(s.camera||0)||e.x>W+70)){
     e.retreated=true;e.hp=0;
     continue;
    }

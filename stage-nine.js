@@ -3,15 +3,17 @@
 // Stage 9 has one continuous battlefield and two different player machines.
 // All clocks, positions and pending shells live in the run-store snapshot.
 root.createStageNine=function(api){
- const combat=root.createNineCombat(api), art=root.createNineArt(api);
+ const art=root.createNineArt(api),combat=root.createNineCombat(api,art.muzzleOffsets);
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
  const blend=(a,b,t)=>a+(b-a)*t;
  const gear=['laser','missile','double','spread','hammer','javelin','javelinVertical','options','evolved','shield','rapid','equipmentHistory'];
- const DEFENSE=70, SWAP=4.5, FUEL=12, END=8;
+ const DEFENSE=70, SWAP=4.5, FUEL=12, END=8, SKY=1000;
+ // Let the player reach full scroll without disappearing under the mobile HUD.
+ const CEILING=170-SKY;
  let s;
  function reset(){
-  s={phase:'defense',t:0,age:0,top:396,bottom:635,scroll:0,walk:0,moving:false,
+  s={phase:'defense',t:0,age:0,top:396,bottom:635,camera:0,scroll:0,walk:0,moving:false,
    tank:{x:92,y:514},cannon:{x:168,y:430},shells:[],cooldown:0,retreat:null,garmaGone:false,
    fuel:FUEL,flying:false,falling:false,dropSpeed:0,grounded:0,lowFuel:false,
    defenseLosses:0,stowed:null};
@@ -20,6 +22,13 @@ root.createStageNine=function(api){
  function floor(){
   s.bottom=Math.min(635,api.floor()-30);
   s.top=Math.min(396,s.bottom-110);
+ }
+ // Bodies and target positions stay in world space. Ease into and out of
+ // the tracking range, keeping the combat area centred while climbing.
+ function track(){
+  const ramp=x=>x<=-90?0:x>=90?x:(x+90)**2/360;
+  const rise=ramp(s.top-90-api.player().y);
+  s.camera=SKY-ramp(SKY-rise);
  }
  function place(p,x,y){p.x=x;p.y=clamp(y,s.top,s.bottom);}
  function begin(part='defense'){
@@ -77,6 +86,7 @@ root.createStageNine=function(api){
    body.x=blend(s.home[i].x,[551,426,676][i],u);
    body.y=blend(s.home[i].y,Math.min(452,s.bottom),u);
   });
+  track();
   s.moving=u>0&&u<1;
   if(s.moving)s.walk+=dt;
   if(s.t>=1.4&&!s.cleared){s.cleared=true;api.clearDrops();}
@@ -136,20 +146,24 @@ root.createStageNine=function(api){
    // A tap lifts off smoothly. Any vertical input takes control immediately.
    if(Math.abs(p.y-oldY)>.001)s.lift=false;
    if(s.lift){
-    p.y=Math.max(s.top-42,p.y-245*dt);
-    if(p.y<=s.top-42)s.lift=false;
+    p.y=Math.max(s.top-290,p.y-245*dt);
+    api.clampTarget(p.y,p.y);
+    if(p.y<=s.top-290)s.lift=false;
    }
   }
-  const minY=s.flying||s.falling?35:s.top;
+  const minY=s.flying||s.falling?CEILING:s.top;
   p.y=clamp(p.y,minY,s.bottom);
+  track();
   api.clampTarget(minY,s.bottom);
   s.moving=Math.hypot(p.x-oldX,p.y-oldY)>.01;
+  if(s.phase==='defense')s.reverse=p.x<oldX-.01;
   if(s.moving&&!s.flying&&!s.falling)s.walk+=dt;
  }
  function respawn(){
   const p=api.player();
   if(s.phase==='defense')p.hp=p.maxHp=100;
   place(p,195,s.top+68);
+  s.camera=0;s.lift=false;
   s.flying=s.falling=false;s.dropSpeed=0;s.grounded=0;
   s.cooldown=0;p.melee=null;
  }
@@ -165,6 +179,9 @@ root.createStageNine=function(api){
   get defense(){return s.phase==='defense';},
   get counter(){return s.phase==='counter';},
   get locked(){return s.phase==='swap'||s.phase==='ending';},
+  get camera(){return s.camera;},
+  get skyTop(){return -SKY;},
+  get ceiling(){return CEILING;},
   get flying(){return s.flying;},
   get itemAlpha(){return s.phase==='ending'?1-ease(s.t/1.4):1;},
   get musicGain(){return s.phase==='ending'?1-ease((s.t-6)/2):1;},
@@ -176,9 +193,10 @@ root.createStageNine=function(api){
   drawBackdrop:()=>art.drawBackdrop(s),
   drawEnemy:e=>art.drawEnemy(e,s),
   drawPlayer:alpha=>art.drawPlayer(s,alpha),
+  drawArtillery:()=>art.drawArtillery(s),
   drawOverlay:()=>art.drawOverlay(s),
   saveState:()=>s,
-  loadState(saved){s=saved;floor();},
+  loadState(saved){s=saved;floor();s.camera=0;if(s.flying||s.falling||s.phase==='ending')track();},
   snapshot:()=>({...s,stowed:s.stowed?{...s.stowed}:null})
  };
 };
