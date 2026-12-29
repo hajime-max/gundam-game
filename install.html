@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#081726"><link rel="manifest" href="manifest.webmanifest"><title>ゲームをスマホに保存</title><style>body{font:16px sans-serif;background:#081726;color:#e0eeee;max-width:620px;margin:40px auto;padding:20px;line-height:1.8}button,a{display:inline-block;padding:14px;background:#a7ece0;color:#071726;border:0;border-radius:7px;font-size:16px;text-decoration:none}progress{width:100%}small{color:#aac4cb}</style><h1>ゲームをスマホに保存</h1><p>第1〜8話のゲームと次回予告8本（合計約451 MB）を保存します。保存中はこの画面を開いたままにしてください。</p><button id="save">保存・最新版へ更新</button><p id="status" role="status">最初の保存にはインターネット接続が必要です。</p><progress id="progress" value="0" max="1"></progress><p><a href="index.html">ゲームを開く</a></p><p>保存が完了したら、ブラウザーのメニューから「ホーム画面に追加」を選んでください。iPhoneはSafariの共有メニューから追加します。</p><small>ブラウザーのデータ削除や端末の容量整理で消える場合があります。その際は再保存してください。</small><script>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#081726"><link rel="manifest" href="manifest.webmanifest?v=467"><title>ゲームをスマホに保存</title><style>body{font:16px sans-serif;background:#081726;color:#e0eeee;max-width:620px;margin:40px auto;padding:20px;line-height:1.8}button,a{display:inline-block;padding:14px;background:#a7ece0;color:#071726;border:0;border-radius:7px;font-size:16px;text-decoration:none}progress{width:100%}small{color:#aac4cb}</style><h1>ゲームをスマホに保存</h1><p>v467復元版を保存します（約632MB）。第9話の会話映像は確認用素材からの復元で、カタパルト上の会話音声は未収録です。保存中はこの画面を開いたままにしてください。</p><button id="save">保存・最新版へ更新</button><p id="status" role="status">最初の保存にはインターネット接続が必要です。</p><progress id="progress" value="0" max="1"></progress><p><a href="index.html">ゲームを開く</a></p><p>保存が完了したら、ブラウザーのメニューから「ホーム画面に追加」を選んでください。iPhoneはSafariの共有メニューから追加します。</p><small>ブラウザーのデータ削除や端末の容量整理で消える場合があります。その際は再保存してください。</small><script>
 const status=document.getElementById('status');
 const save=document.getElementById('save');
 const progress=document.getElementById('progress');
@@ -15,7 +15,10 @@ async function saveFile(cache,file){
   try{
    const response=await fetch(url,{cache:'reload',headers:{'X-Game-Download':'1'}});
    if(!response.ok)throw Error('HTTP '+response.status);
-   await cache.put(url,response);
+   if(attempt>0&&/\.(mp4|wav)$/i.test(file)){
+    const data=await response.arrayBuffer();
+    await cache.put(url,new Response(data,{status:200,headers:response.headers}));
+   }else await cache.put(url,response);
    return;
   }catch(problem){
    if(problem.name==='QuotaExceededError')throw problem;
@@ -25,6 +28,7 @@ async function saveFile(cache,file){
  }
  throw Error(file+' ('+error.message+')');
 }
+if(!isSecureContext||!("serviceWorker" in navigator)||!("caches" in window)){save.disabled=true;status.textContent="この接続ではオフライン保存できません。HTTPSで開いてください。";}
 save.onclick=async()=>{
  save.disabled=true;
  status.textContent='保存の準備中…';

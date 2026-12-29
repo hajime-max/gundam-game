@@ -6,25 +6,17 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>{ t=clamp(t,0,1); return t*t*(3-2*t); };
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const live=e=>e.stage9Kind && e.hp>0 && !e.retreated && !e.hidden9;
-const hp={tank:3,top:1,zaku:6,dopp:2,garma:40};
-const sizes={tank:52,top:34,zaku:60,dopp:48,garma:68};
-const points={tank:100,top:50,zaku:180,dopp:100,garma:2000};
+const hp={dopp:2,garma:40};
+// The red and green variants share the same airframe and hit area.
+const DOPP=root.StageNineDopp={size:48,width:49,extra:4.5};
+const points={dopp:100,garma:2000};
 
-// [time in current half, tank count, Zaku roles, aircraft]. 'dopp' = one formation.
-const waves={
- defense:[
-  [2,3], [8,3], [14,3],
-  [22,3,['gun']], [26,0,[],'dopp'], [30,3,['gun']], [38,3,['gun'],'dopp'],
-  [46,2,['hawk']], [48,0,[],'dopp'], [54,2,['hawk']], [60,0,[],'dopp'], [62,2,['hawk']]
- ],
- counter:[
-  [1,0,['hawk']], [8,0,['hawk']], [16,0,[],'dopp'], [20,3],
-  [24,0,[],'dopp'], [32,0,[],'dopp'], [35,0,[],'garma'],
-  [36,3,['gun','leg']], [46,3,['gun','leg']], [55,0,['hawk','hawk','gun'],'dopp']
- ]
-};
+// Two staggered three-ship elements share a single formation and attack run.
+const raidDelays=[0,.33,.46,1.02,1.35,1.48];
+// Repeat the approved ten-wave cadence while the full conversation runs.
+const raidWaveTime=i=>70*Math.floor(i/10)+.8+6.75*(i%10);
 
-root.createNineCombat=function(api,muzzleOffsets){
+root.createNineCombat=function(api,muzzleOffsets,carrierPose){
  const {W,H}=api;
  // Aircraft climb into the new combat band at a finite rate. Ground units
  // and projectiles always stay on their own world trajectories.
@@ -34,48 +26,28 @@ root.createNineCombat=function(api,muzzleOffsets){
  }
  const visible=e=>live(e)&&e.x>10&&e.x<W-10;
  const add=(kind,x,y,options={})=>{
-  const size=sizes[kind];
-  const e={stage9Kind:kind,type:kind==='zaku'?'zaku':'fighter',x,y,age:0,
+  const size=DOPP.size;
+  const e={stage9Kind:kind,type:'fighter',x,y,age:0,
    hp:hp[kind],max:hp[kind],size,r:size*.35,facing:-1,depth:1,bank:0,burst:0,...options};
   if(!e.hidden9)api.add(e);
   return e;
  };
- function spawn(s,index,wave){
-  const [,tanks,roles=[],air]=wave;
-  const lane=[.47,.17,.8,.4,.74,.23,.6][index%7];
-  const y=mix(s.top,s.bottom,lane);
-  for(let i=0;i<tanks;i++){
-   const row=clamp(y+[0,30,-32][i],s.top+5,s.bottom-4);
-   add('tank',W+34+43*i,row,{slot:i,lane:row,shot:2.25+i*.37});
-  }
-  roles.forEach((role,i)=>{
-   const row=clamp(y+(y>H*.76?-1:1)*(85+i*80),s.top,s.bottom);
-   add('zaku',W+65+tanks*42+76*i,row,{role,slot:i,shot:2+i*.65,lane:row,hawkMode:'approach'});
-  });
-  if(air==='dopp'){
-   const formation=s.phase+'-'+index;
-   for(let i=0;i<3;i++){
-    const laneY=128+(index%3)*55+[0,-50,45][i];
-    const diveY=s.top+36+[0,-67,59][i];
-    add('dopp',W+40+78*i,laneY-(s.camera||0),{band:s.camera||0,slot:i,formation,lane:laneY,diveY,vx:-186});
-   }
-  }else if(air==='garma'){
-   s.deepGarma=add('garma',W*.88,90-(s.camera||0),{band:s.camera||0,hidden9:true,depth:.19,mode:'arrive',clock:0,pass:0});
-  }
- }
  function schedule(s,dt){
-  const list=waves[s.phase],key=s.phase+'Wave';
-  s[key]??=0;
-  while(s[key]<list.length && list[s[key]][0]<=s.t+1e-6){
-   const i=s[key]++;
-   // Starting from an intermediate test point must not dump all prior waves into view.
-   if(list[i][0]>=s.t-dt-1e-6)spawn(s,i,list[i]);
+  if(s.phase==='counter'){interceptions(s);return;}
+  s.raidWave??=0;
+  while(raidWaveTime(s.raidWave)<=s.t+1e-6){
+   const index=s.raidWave++;
+   if(raidWaveTime(index)<s.t-dt-1e-6)continue;
+   const lane=s.top+[33,68,9,51,25][index%5],offset=[0,-112,78,-62][index%4];
+   for(const [slot,lag] of raidDelays.entries()){
+    const raid={formation:'defense-'+index,raid:true,pass:0,slot,lag,lane,offset};
+    const start=raidPosition(raid,0);
+    add('dopp',start.x,start.y,{...raid,depth:start.depth});
+   }
   }
  }
-
  // Every burst locks its bearing once. Never re-aim pellets at the moving player.
- function beginBurst(e,count,speed,interval,damage){
-  const p=api.player();
+ function beginBurst(e,count,speed,interval,damage,p=api.player()){
   e.burst=count;e.burstClock=0;e.interval=interval;e.bulletDamage=damage;
   e.aim=Math.atan2(p.y-e.y,p.x-e.x);e.bulletSpeed=speed;
  }
@@ -85,7 +57,7 @@ root.createNineCombat=function(api,muzzleOffsets){
   while(e.burst>0&&e.burstClock<=1e-6){
    const dx=Math.cos(e.aim),dy=Math.sin(e.aim);
    if(e.x>0&&e.x<W)api.addBullet({type:'bullet',x:e.x+dx*e.r,y:e.y+dy*e.r,
-    r:4,vx:dx*e.bulletSpeed,vy:dy*e.bulletSpeed,damage:e.bulletDamage,stage9Bullet:true});
+    r:4,vx:dx*e.bulletSpeed,vy:dy*e.bulletSpeed,damage:e.bulletDamage,stage9Bullet:true,tankRun:e.tankRun});
    e.burst--;e.burstClock+=e.interval;
   }
  }
@@ -95,81 +67,134 @@ root.createNineCombat=function(api,muzzleOffsets){
   e.x+=dx*t;e.y+=dy*t;
   return t===1;
  }
- function hawk(e,p,s,dt){
-  e.clock=(e.clock||0)-dt;
-  if(e.hawkMode==='approach'){
-   const ty=clamp(p.y,s.top,s.bottom);
-   towards(e,clamp(p.x+212,120,W-70),ty,174,dt);
-   if(e.x<W-32&&Math.abs(e.x-p.x)<355&&e.clock<=0&&p.y>=s.top-40){
-    e.target={x:p.x,y:ty};e.hawkMode='windup';e.clock=.7;
-   }
-  }else if(e.hawkMode==='windup'){
-   if(e.clock<=0){e.hawkMode='dash';e.clock=.42;e.start={x:e.x,y:e.y};}
-  }else if(e.hawkMode==='dash'){
-   const u=smooth(1-e.clock/.42);
-   e.x=mix(e.start.x,e.target.x,u);e.y=mix(e.start.y,e.target.y,u);
-   if(e.clock<=0){e.hawkMode='recover';e.clock=1.3;}
-  }else{
-   towards(e,clamp(p.x+244,140,W-60),e.lane,192,dt);
-   if(e.clock<=0){e.hawkMode='approach';e.clock=.82;}
+ // Count aircraft by the order they go down, never by their spawn slot.
+ function speakCount(s,name){
+  if(!api.countVoiceFinished)return;
+  s.countCue={name};
+  api.countVoiceFinished(s.countCue,0);
+ }
+ function filterDamage(e,s,damage){
+  if(s.phase!=='counter'||!e.escort||e.stage9Kind!=='dopp')return damage;
+  // A blast, beam or option can overlap several targets in the same frame.
+  if(s.countCue||damage<=0)return 0;
+  if(s.kills!==6)return damage;
+  if(e.tailSmoke)return e.hp;
+  e.hp=1;e.tailSmoke=[];e.smokeClock=0;
+  emitSmoke(e,0);
+  speakCount(s,'stage9Next7');
+  return 0;
+ }
+ function emitSmoke(e,dt){
+  const smoke=e.tailSmoke;
+  for(const p of smoke){p.age+=dt;p.x-=70*dt;p.y+=p.vy*dt;}
+  while(smoke.length&&smoke[0].age>.68)smoke.shift();
+  e.smokeClock-=dt;
+  if(e.smokeClock>0)return;
+  e.smokeClock=.035;
+  const tail=-e.facing*DOPP.width*.34*e.depth;
+  smoke.push({x:e.x+tail*Math.cos(e.bank),y:e.y+tail*Math.sin(e.bank)-2,
+   vy:-29+10*Math.sin(e.age*33),age:0});
+ }
+ function interceptions(s){
+  // Each slot is issued once. Missing a pass never removes a required target.
+  while(s.sent<7&&s.t>=.5+s.sent*.74){
+   const slot=s.sent++,band=s.camera||0;
+   add('dopp',W+34,85-band,{escort:true,slot,band,shot:2.7+slot*.21,
+    formation:'escort-'+Math.floor(slot/3)});
+  }
+  if(s.kills===7&&!s.countCue&&s.commandAt!=null&&s.t>=s.commandAt){
+   s.commandAt=null;s.commandStart=s.t;
+   s.deepGarma=add('garma',W*.88,90-s.camera,{band:s.camera,hidden9:true,depth:.19,mode:'arrive',clock:0,pass:0});
   }
  }
- function ground(e,p,s,dt){
-  if(e.hawkMode!=='dash'&&e.hawkMode!=='windup')e.facing=p.x>e.x?1:-1;
-  if(e.role==='hawk' && (e.age<17||['dash','windup'].includes(e.hawkMode))){
-   hawk(e,p,s,dt);
-   return;
-  }
-  if(e.stage9Kind==='tank'){
-   // Short firing halts keep the column within reach of fixed-point friendly artillery.
-   const halt=e.shot<.65||e.shot>3.05;
-   e.x-=(halt?18:110)*dt;
-   e.y=clamp(e.lane+5*Math.sin(e.age*1.55+e.slot),s.top,s.bottom);
-  }else if(e.age<15){
-   const tx=clamp(p.x+295+e.slot*122,175,W-68);
-   const ty=clamp(e.lane+Math.sin(e.age*1.3)*50,s.top,s.bottom);
-   towards(e,tx,ty,149,dt);
-  }else{
-   e.x-=186*dt;
-   return;
-  }
-  e.legFlash=Math.max(0,(e.legFlash||0)-dt);
+ function escort(e,s,dt){
+  followBand(e,s,dt);
+  const t=e.age,i=e.slot,u=t*(.66+(i%3)*.043)+i*.84;
+  const inbound=1-smooth(t/2.2);
+  const rise=smooth(e.band/170);
+  const lane=184+(i%3)*35+Math.sin(u*1.37+i)*103;
+  const altitude=Math.min(s.top-96+rise*69,lane+rise*33);
+  const x=W*(.64+.24*Math.cos(u)),oldX=e.x,oldY=e.y;
+  e.x=mix(x,W+34,inbound);
+  // Scroll altitude with the pilot, crossing the firing line on each pass.
+  e.y=mix(altitude,85,inbound)-e.band;
+  if(Math.abs(e.x-oldX)>.1)e.facing=e.x>oldX?1:-1;
+  e.bank=clamp((e.y-oldY)/(dt*440||1),-.52,.52)*e.facing;
+  if(e.tailSmoke)emitSmoke(e,dt);
   e.shot-=dt;
-  if(e.shot>0||e.x>W-24||e.x<20)return;
-  if(e.role==='leg'){
-   e.legFlash=.55;api.legMissile(e);e.shot=4.4;
-  }else if(e.role==='gun'){
-   beginBurst(e,4,240,.18,14);e.shot=3.2;
-  }else{
-   beginBurst(e,1,230,.1,16);e.shot=3.5;
+  if(e.shot<=0&&visible(e)&&e.y+s.camera>20&&e.y+s.camera<H-28&&distance(api.player(),e)>140){
+   beginBurst(e,3,260,.16,12);
+   e.shot=6.6+(i%3)*.35;
   }
  }
- function doppHeight(e,t){
-  const u=clamp((t-.95-e.slot*.22)/5.25,0,1);
-  return mix(e.lane,e.diveY,Math.sin(u*Math.PI)**2)-(e.band||0);
- }
- function aircraft(e,s,dt){
-  if(e.stage9Kind==='dopp'){
-   followBand(e,s,dt);
-   e.x+=e.vx*dt;
-   const y=doppHeight(e,e.age);
-   e.bank=-Math.atan2(y-e.y,Math.max(1,490*dt));
-   e.y=y;
-   if(e.age>=2.25+e.slot*.4&&!e.fired){
-    e.fired=true;beginBurst(e,3,274,.15,12);
-   }
-  }else{
-   e.x+=dt*(e.age<1.9?-56:196);
-   e.y-=dt*(e.age<.8?108:e.age<1.9?18:145);
-   if(e.age>=.8&&!e.fired){e.fired=true;beginBurst(e,3,234,.18,12);}
-   if(e.age>1.9)e.facing=1;
+ // One pass: descend in echelon, strafe the front, climb into the
+ // background, fire on the carrier, then bank out above the battlefield.
+ // The same curve is used for leading shots and for the actual aircraft.
+ const PASS=10.2;
+ const cubic=(a,b,c,d,u)=>{const v=1-u;return a*v*v*v+3*u*v*(v*b+u*c)+d*u*u*u;};
+ function raidPosition(e,t){
+  const wing=[0,-1,1][e.slot%3],shift=wing*56;
+  const x0=W*.842+e.offset+shift,top=-72,low=e.lane+wing*48+(e.slot>=3?18:0);
+  if(t<=0)return {x:x0,y:top,depth:.62};
+  const k=wing*14;
+  if(t<3.1){
+   const u=t/3.1;
+   return {x:cubic(x0,x0-54,877+shift,697+k,u),y:cubic(top,35,low-54,low,u),depth:mix(.62,1,smooth(u))};
   }
+  if(t<4.5){
+   const u=(t-3.1)/1.4;
+   return {x:mix(697+k,459+k,u),y:low+Math.sin(u*Math.PI)*17-19*u,depth:1};
+  }
+  if(t<6.2){
+   const u=(t-4.5)/1.7;
+   return {x:cubic(459+k,375+k,368+k,289+k*.66,u),y:cubic(low-19,low-88,249+wing*29,173+wing*22,u),depth:mix(1,.52,smooth(u))};
+  }
+  if(t<7.45){
+   const u=(t-6.2)/1.25;
+   return {x:cubic(289+k*.66,225+k*.66,222+k*.66,320+k,u),y:cubic(173+wing*22,108+wing*22,92+wing*22,92+wing*22,u),depth:.52};
+  }
+  const u=clamp((t-7.45)/(PASS-7.45),0,1);
+  return {x:cubic(320+k,511+k,x0-180,x0,u),y:cubic(92+wing*22,92+wing*22,60,top,u),depth:.52};
  }
-
+ function raidTime(e){return e.age-(e.lag??e.slot*.34)-(e.pass||0)*PASS;}
+ function carrierRun(e,s,dt){
+  let t=raidTime(e);
+  if(t>=PASS){
+   if(e.pass||s.phase!=='defense'){e.hp=0;e.retreated=true;return;}
+   e.pass++;t-=PASS;
+  }
+  const q=raidPosition(e,t),dx=q.x-e.x,dy=q.y-e.y;
+  if(Math.abs(dx)>.001)e.facing=dx>0?1:-1;
+  e.bank=clamp(Math.atan2(dy,Math.abs(dx))*e.facing,-1.1,1.1);
+  Object.assign(e,q);
+  e.r=e.size*.35*e.depth;
+  if(s.phase!=='defense')return;
+  const position=e.slot%3,fireAt=2.12+position*.085;
+  if(t>=fireAt&&t-dt<fireAt){
+   const tankRun=(e.slot+e.pass)%2===1;
+   beginBurst(e,3,274,.15,12,tankRun?s.tank:api.player());
+   e.tankRun=tankRun;
+  }
+  // Carrier fire travels in depth and cannot hit the foreground pilot.
+  for(const at of [5.11,5.34,5.57]){
+   if(t<at||t-dt>=at)continue;
+   const ship=carrierPose(s);
+   (s.carrierShots??=[]).push({x:e.x,y:e.y,tx:ship.x+ship.width*(position-1)*.24,
+    ty:ship.y+(at-5.34)*44,age:0,flight:.38+(2-position)*.04});
+   e.flash=.09;
+  }
+  e.flash=Math.max(0,(e.flash||0)-dt);
+ }
+ function interceptRaid(){
+  // Prioritize an attacking wingman. Lock the point once, a second ahead.
+  const incoming=api.enemies().filter(e=>e.raid&&visible(e)&&raidTime(e)>=.65&&raidTime(e)<3.53);
+  const target=incoming.find(e=>e.slot===1)||incoming[0];
+  return target?raidPosition(target,raidTime(target)+1):null;
+ }
  // Garma leaves the ordinary target list only when physically behind the battle.
  function expose(s,e,first){
   s.deepGarma=null;
-  e.hidden9=false;e.mode='patrol';e.depth=1;e.bank=0;
+  e.hidden9=false;e.mode='patrol';e.depth=1;e.r=e.size*.35;e.bank=0;
   e.gunsIn=first?1:.8;e.turnIn=first?5:10;
   e.crossIn=first?8:Math.max(e.crossIn,1.9);
   e.goal=null;e.evade=0;
@@ -207,27 +232,28 @@ root.createNineCombat=function(api,muzzleOffsets){
    return t>=0&&t<=.52&&Math.abs(q.y+(q.vy||0)*t-e.y)<e.r+32+(q.h||0)/2;
   });
  }
+ function flightLine(s){return Math.min(s.top-100,310-(s.camera||0));}
  function patrol(e,p,s,dt){
   const band=s.camera||0,screenY=e.y+band;
   const incoming=threatened(e);
-  if(e.goal&&(e.goal.y+band<35||e.goal.y+band>s.bottom))e.goal=null;
+  if(e.goal&&(e.goal.y+band<35||e.goal.y>flightLine(s)+5))e.goal=null;
   if(e.turnIn<=0&&incoming&&e.gunsIn>.5){
    e.mode='depart';e.clock=0;e.origin={x:e.x,y:e.y};
-   e.turnBand=band;e.returnY=(screenY>H*.45?H*.21:s.top+46)-band;
+   e.turnBand=band;e.returnY=(screenY>H*.36?H*.2:300)-band;
    return;
   }
   const lined=Math.abs(p.y-e.y)<38&&e.x>p.x;
   if(e.evade<=0&&e.gunsIn>.9&&(incoming||lined)){
    e.goal={x:clamp(e.x+(e.x>W*.8?-130:130),W*.42,W*.9),
-    y:(screenY>H*.44?H*.2:s.top+70)-band};
+    y:(screenY>H*.33?H*.2:298)-band};
    e.evade=1;
   }
   // Before every other salvo, close on the pilot's altitude.
   if(e.gunsIn<1.25&&e.pass%2===1){
-   e.goal={x:clamp(p.x+375,W*.47,W*.87),y:clamp(p.y,band?35-band:s.top,s.bottom-12)};
+   e.goal={x:clamp(p.x+375,W*.47,W*.87),y:clamp(p.y,35-band,flightLine(s))};
   }
   if(!e.goal){
-   e.goal={x:e.x>W*.72?W*.47:W*.88,y:(screenY>H*.42?H*.16:s.top+80)-band};
+   e.goal={x:e.x>W*.72?W*.47:W*.88,y:(screenY>H*.33?H*.16:294)-band};
   }
   const {x,y}=e.goal;
   if(Math.abs(x-e.x)>8)e.facing=x>e.x?1:-1;
@@ -260,16 +286,16 @@ root.createNineCombat=function(api,muzzleOffsets){
    e.x=clamp(e.x+e.facing*dt*35,64,W-64);
    e.bank=0;
    if(e.clock>=1){e.mode='patrol';e.goal=null;}
-  }else if(e.y+(s.camera||0)<25||e.y+(s.camera||0)>s.bottom+5){
+  }else if(e.y+(s.camera||0)<25||e.y>flightLine(s)+10){
    // Rejoin smoothly after a steep climb or dive before starting a new attack.
    e.goal=null;
-   const y=clamp(p.y,55-(s.camera||0),s.bottom-12);
+   const y=clamp(p.y,55-(s.camera||0),flightLine(s));
    const x=clamp(e.x,W*.35,W*.88);
    e.bank=clamp((y-e.y)/450,-.35,.35)*e.facing;
    towards(e,x,y,490,dt);
   }else if(e.crossIn<=0){
    e.mode='sweepIn';e.clock=0;e.crossIn=9;e.gunsIn=4;
-   e.crossY=clamp(p.y,s.camera?35-s.camera:85,s.bottom);e.origin={x:e.x,y:e.y};
+   e.crossY=clamp(p.y,85-(s.camera||0),flightLine(s));e.origin={x:e.x,y:e.y};
    e.edge=e.x>W*.5?W-105:105;e.facing=e.edge>W*.5?-1:1;
   }else if(e.gunsIn<=0){
    e.facing=p.x>e.x?1:-1;
@@ -277,31 +303,62 @@ root.createNineCombat=function(api,muzzleOffsets){
    beginBurst(e,6,300,.12,14);
   }else patrol(e,p,s,dt);
  }
- function retreat(s,dt){
+ // A short turn keeps the damaged aircraft on its original screen position
+ // before the view pulls alongside it. Smoke is emitted off the rotated tail.
+ function retreatWidth(e,turn,track){
+  const profile=e.startFacing<0&&turn<1?1-.57*Math.sin(Math.PI*turn):1;
+  return DOPP.width*mix(e.startDepth,1,track)*profile;
+ }
+ function restoreAircraft(s){
+  // A pre-v459 save may be in combat, circling in the distance, or escaping.
+  const g=s.deepGarma||api.enemies().find(e=>e.stage9Kind==='garma');
+  if(g){g.size=DOPP.size;g.r=g.size*.35*(g.depth??1);}
+  const r=s.retreat;
+  if(r)r.width=retreatWidth(r,smooth(r.age/.78),smooth((r.age-.36)/1.38));
+ }
+ // Fire aft, alternating the two sides of the exhaust. The existing Dopp
+ // missile turns for 1.05 s, then follows its last heading without reacquiring.
+ function rearMissiles(e,dt){
+  e.flash=Math.max(0,(e.flash||0)-dt);
+  const i=e.launched||0,fireAt=2.35+i*1.35;
+  if(i>=4||e.age<fireAt||!e.chasing)return;
+  // Skip elapsed launch slots when continuing a pre-missile escape save.
+  if(e.age-dt>fireAt+1e-6){e.launched=i+1;return;}
+  const sign=i%2?1:-1;
+  const x=e.x-e.width*.39,y=e.y+sign*7;
+  const p=api.player(),slope=Math.atan2(y-p.y,Math.max(1,x-p.x));
+  const angle=Math.PI+clamp(slope,-.42,.42)+sign*.18,speed=330;
+  api.addBullet({type:'missile',stage6Missile:true,garmaMissile:true,
+   age:0,trail:[],x,y,angle,speed,turn:.8,vx:Math.cos(angle)*speed,
+   vy:Math.sin(angle)*speed,r:5,damage:15});
+  e.launched=i+1;e.flash=.14;e.side=sign;
+ }
+ function escape(s,dt){
   const e=s.retreat;
-  if(!e)return;
   e.age+=dt;
-  if(e.age<1){
-   const u=e.age;
-   e.x=clamp(e.startX+e.facing*82*(2*u-u*u),70,W-70);
-   e.y=e.startY+17*smooth(u);e.bank=.54*Math.sin(u*Math.PI)*e.facing;
-  }else{
-   if(!e.called){
-    api.communication?.();e.called=true;
-    e.startX=e.x;e.startY=e.y;e.facing=e.x>W*.58?-1:1;
-   }
-   const u=smooth((e.age-1)/3);
-   e.bank=-.48*e.facing*Math.sin(u*Math.PI);
-   e.x=e.startX+e.facing*W*.36*u;
-   e.y=mix(e.startY,e.endY??55,u);e.depth=e.startDepth*(1-u);
+  const t=e.age,exit=t-DOPP.extra,turn=smooth(t/.78),track=smooth((t-.36)/1.38);
+  if(t>=.38&&!e.called){e.called=true;api.communication?.();}
+  e.facing=t<.38?e.startFacing:1;
+  e.bank=e.startBank*(1-turn)+.35*Math.sin(turn*Math.PI)+Math.sin(t*4.2)*.07*track;
+  e.width=retreatWidth(e,turn,track);
+  e.x=mix(e.startX+e.startFacing*54*Math.sin(Math.PI*turn),W*.53,track)
+   +W*.13*clamp((t-1.74)/2.3,0,1)+W*.52*smooth((exit-3.9)/1.94);
+  e.y=mix(e.startY,H*.44,track)+track*(Math.sin(t*3.1)*10+36*smooth((exit-3.6)/2));
+  const weave=smooth((t-1.8)/1.15)*(1-smooth((exit-2.9)/1.2));
+  e.y+=weave*H*.105*Math.sin((t-2.35)*1.54);
+  e.bank+=weave*.12*Math.cos((t-2.35)*1.54);
+  rearMissiles(e,dt);
+  for(const a of e.smoke){
+   a.age+=dt;a.x-=(115+315*track)*dt;a.y+=a.vy*dt;
   }
-  for(const a of e.smoke){a.age+=dt;a.y-=dt*18;a.x-=dt*32;}
-  e.smoke=e.smoke.filter(a=>a.age<1.5);
-  if((e.smokeClock-=dt)<=0&&e.depth>.06){
-   e.smoke.push({x:e.x-e.facing*e.depth*21,y:e.y,age:0});
-   e.smokeClock+=.065;
+  e.smoke=e.smoke.filter(a=>a.age<1.32&&a.x>-90);
+  e.smokeClock-=dt;
+  if(e.smokeClock<=0&&e.x<W+e.width){
+   const x=-e.facing*e.width*.37,y=-e.width*.06,c=Math.cos(e.bank),n=Math.sin(e.bank);
+   e.smoke.push({x:e.x+x*c-y*n,y:e.y+x*n+y*c,vy:-24+15*Math.sin(t*45),age:0});
+   e.smokeClock=.033;
   }
-  if(e.age>=4-1e-6){s.retreat=null;s.garmaGone=true;}
+  if(exit>=6.45){s.retreat=null;s.garmaGone=true;}
  }
 
  function firePair(s,actor,owner,target){
@@ -356,44 +413,11 @@ root.createNineCombat=function(api,muzzleOffsets){
   }
   s.shells=s.shells.filter(b=>!b.spent);
  }
- function tankTarget(){
-  const ground=api.enemies().filter(e=>visible(e)&&['zaku','tank'].includes(e.stage9Kind));
-  let best=null,score=-1;
-  for(const e of ground){
-   const cluster=ground.filter(o=>o!==e&&distance(e,o)<82).length;
-   const weight=distance(api.player(),e)+cluster*240;
-   if(weight>score){score=weight;best=e;}
-  }
-  return best;
- }
- function cannonTarget(s){
-  const all=api.enemies().filter(visible);
-  const d=all.find(e=>e.stage9Kind==='dopp'&&e.x>s.cannon.x+24);
-  if(d){
-   // Lead the formation once at launch. In contrast, never predict Garma's manoeuvres.
-   let t=distance(d,s.cannon)/420;
-   const q={};
-   for(let i=0;i<5;i++){
-    q.x=d.x+d.vx*t;q.y=doppHeight(d,d.age+t);
-    t=distance(q,s.cannon)/420;
-   }
-   return q;
-  }
-  return all.find(e=>e.stage9Kind==='dopp')||all.find(e=>e.stage9Kind==='garma')||
-   all.find(e=>e.stage9Kind==='zaku');
- }
- function support(s,dt){
-  s.tankAt??=8;
-  if(s.age>=s.tankAt-1e-6){
-   const target=tankTarget();
-   if(target){firePair(s,s.tank,'tank',target);s.tankAt=s.age+8;}
-  }
-  if(s.phase!=='counter')return;
-  s.cannonAt??=5;
-  if(s.t>=s.cannonAt-1e-6){
-   const target=cannonTarget(s);
-   if(target){firePair(s,s.cannon,'cannon',target);s.cannonAt=s.t+6;}
-  }
+ function support(s){
+  s.tankAt??=2.85;
+  if(s.age<s.tankAt-1e-6)return;
+  const target=interceptRaid();
+  if(target){firePair(s,s.tank,'tank',target);s.tankAt=s.age+8;}
  }
  function onKilled(e,s){
   const kind=e.stage9Kind;
@@ -403,50 +427,49 @@ root.createNineCombat=function(api,muzzleOffsets){
   api.score(points[kind]);api.material(e);
   if(kind==='garma'){
    api.explode?.(e.x,e.y,'#ffbd71',14,'zaku');
-   s.retreat={x:e.x,y:e.y,startX:e.x,startY:e.y,endY:Math.min(e.y,55-(s.camera||0)),depth:e.depth,startDepth:e.depth,
-    bank:e.bank,facing:e.facing,age:0,smoke:[],smokeClock:0,stage9Kind:'garma',size:e.size};
+   s.retreat={x:e.x,y:e.y+s.camera,age:0,startX:e.x,startY:e.y+s.camera,
+    startDepth:e.depth,startFacing:e.facing,startBank:e.bank,bank:e.bank,
+    facing:e.facing,width:DOPP.width*e.depth,smoke:[],smokeClock:0};
    for(const dx of [-44,0,44])api.capsule(e.x+dx,e.y);
    return true;
   }
-  api.explode?.(e.x,e.y,'#ffaf60',kind==='zaku'?26:16,'zaku');
-  if(kind==='tank')add('top',e.x,e.y-12);
-  if(kind==='dopp'){
+  api.explode?.(e.x,e.y,'#ffaf60',16,'zaku');
+  if(s.phase==='counter'&&e.escort){
+   s.kills++;
+   if([1,3,6,7].includes(s.kills))speakCount(s,'stage9Count'+s.kills);
+   if(s.kills===7)s.commandAt=s.t+1.1;
    s.formationKills??={};
-   s.formationKills[e.formation]=(s.formationKills[e.formation]||0)+1;
+   const n=s.formationKills[e.formation]=(s.formationKills[e.formation]||0)+1;
+   if(n===3)api.capsule(e.x,e.y);
   }
-  if(s.phase==='counter'&&(
-    kind==='dopp'&&s.formationKills[e.formation]===3 ||
-    kind==='tank'&&Math.random()<.25 ||
-    kind==='zaku'&&Math.random()<.5
-  ))api.capsule(e.x,e.y);
   return true;
  }
  function update(s,dt){
-  if(!waves[s.phase])return;
+  if(s.phase!=='defense'&&s.phase!=='counter')return;
+  if(s.countCue&&api.countVoiceFinished(s.countCue,dt))s.countCue=null;
   const p=api.player();
   s.cooldown=Math.max(0,s.cooldown-dt);
   if(s.cooldown<1e-6)s.cooldown=0;
-  retreat(s,dt);
+  if(s.carrierShots?.length)s.carrierShots=s.carrierShots.filter(b=>(b.age+=dt)<b.flight+.38);
+  if(s.tankSpark>0)s.tankSpark=Math.max(0,s.tankSpark-dt);
+
   deepTurn(s,dt);
   for(const e of [...api.enemies()]){
    if(!live(e))continue;
    e.age+=dt;
    if(e.stage9Kind==='garma')garma(e,p,s,dt);
-   else if(e.stage9Kind==='dopp'||e.stage9Kind==='top')aircraft(e,s,dt);
-   else ground(e,p,s,dt);
-   if(e.hidden9)continue;
-   if(e.x< -70||e.stage9Kind==='top'&&(e.y< -60-(s.camera||0)||e.x>W+70)){
-    e.retreated=true;e.hp=0;
-    continue;
-   }
+   else if(e.raid)carrierRun(e,s,dt);
+   else if(e.escort)escort(e,s,dt);
+   if(e.hidden9||e.retreated)continue;
+   if(e.stage9Kind==='garma')e.r=e.size*.35*e.depth;
    burst(e,dt);
-   if(distance(p,e)<e.r+11&&!api.meleeSafe?.(e))api.hit(e.hawkMode==='dash'?26:20,1,e);
+   if(distance(p,e)<e.r+11&&!api.meleeSafe?.(e))api.hit(20,1,e);
   }
-  artillery(s,dt);
+  if(s.phase==='defense')artillery(s,dt);
   schedule(s,dt);
-  support(s,dt);
+  if(s.phase==='defense')support(s);
  }
  // All clocks, shells, formation tallies and off-plane sprites are serialized with s.
- return {reset(){},update,fire,onKilled};
+ return {update,fire,filterDamage,onKilled,escape,restoreAircraft};
 };
 })(window);

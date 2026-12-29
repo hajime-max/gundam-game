@@ -1,14 +1,15 @@
 'use strict';
 // Stage-one camera sequence. Combat coordinates and input sensitivity stay unchanged.
 window.createGroundBossIntro = function({canvas,ctx,width:W,height:H,images,background}) {
-  const voice=window.GameSound?.createVoice?.()||window.GameSound?.create()||new Audio();
-  voice.preload='none';voice.src='game-assets/audio/ground-boss-dialogue.wav?v=453';voice.volume=1;
+  const src='game-assets/audio/ground-boss-dialogue.wav?v=467';
+  const voice=window.GameSound?.createVoice?.(src)||window.GameSound?.create(src)||new Audio(src);
+  voice.preload='none';voice.volume=1;
   const shot=document.createElement('canvas');shot.width=W;shot.height=H;
-  let active=false,done=false,phase='in',age=0,talk=0,pending=false,retry=0,epoch=0,seekPending=false;
+  let active=false,done=false,phase='in',age=0,talk=0,pending=false,retry=0,epoch=0,seekPending=false,failures=0;
   const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
   function pause(){epoch++;pending=false;voice.pause();}
-  function reset(){pause();try{voice.currentTime=0;}catch{}active=false;done=false;seekPending=false;age=talk=retry=0;phase='in';}
-  function prime(){}
+  function reset(){pause();try{voice.currentTime=0;}catch{}active=false;done=false;seekPending=false;age=talk=retry=failures=0;phase='in';}
+  function prime(){return window.GameSound?.preload?.(voice);}
   function start(){voice.muted=false;shot.getContext('2d').drawImage(canvas,0,0);active=true;phase='in';age=talk=0;}
   function saveState(){
     // During muted playback the scene clock advances independently of the audio.
@@ -36,13 +37,21 @@ window.createGroundBossIntro = function({canvas,ctx,width:W,height:H,images,back
     retry=Number.isFinite(s.retry)?Math.max(0,Math.min(.5,s.retry)):0;
     if(active&&phase==='talk')seekDialogue();
   }
-  function play(){if(pending||!voice.paused||retry>0)return;pending=true;const token=epoch;voice.volume=1;let playback;try{playback=voice.play();}catch{pending=false;retry=.5;return;}Promise.resolve(playback).then(()=>{if(token===epoch)pending=false;}).catch(()=>{if(token===epoch){pending=false;retry=.5;}});}
+  function play(){
+    if(pending||(!voice.paused&&!voice.error)||retry>0)return;
+    pending=true;const token=epoch;voice.volume=1;
+    function failed(){if(token===epoch){pending=false;failures++;retry=.5;}}
+    try{
+      if(voice.error&&voice.readyState!==undefined){voice.load();seekDialogue();}
+      Promise.resolve(voice.play()).then(()=>{if(token===epoch){pending=false;failures=0;}},failed);
+    }catch{failed();}
+  }
   function update(dt,muted){
     retry=Math.max(0,retry-dt);
     if(phase==='in'){age+=dt;if(age>=1.5){phase='talk';age=0;}return;}
     if(phase==='talk'){
       if(muted){pause();talk+=dt;}
-      else if(voice.error){talk+=dt;}
+      else if(failures>=3){talk+=dt;}
       else{
         if(seekPending)seekDialogue();
         else if(Math.abs(voice.currentTime-talk)>.2){try{voice.currentTime=talk;}catch{}}

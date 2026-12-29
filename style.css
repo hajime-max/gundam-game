@@ -74,6 +74,10 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch
 #save-game{position:absolute;z-index:7;right:12px;top:52px;min-height:32px;padding:6px 11px;background:#061328da;color:#b7ecff;border:1px solid #72b5d7aa;border-radius:5px;letter-spacing:.1em;font:700 12px monospace;touch-action:manipulation}
 #save-game:active{background:#14597a}
 #save-game:before{content:"";position:absolute;inset:-5px -3px}
+@media (min-width:901px) and (not (any-pointer:coarse)){
+ main:has(#save-game:not([hidden]))>header{padding-right:72px}
+ #save-game{right:max(40px,calc(50% - 620px));top:48px}
+}
 @media (orientation:landscape) and (max-width:900px),(orientation:landscape) and (any-pointer:coarse){
  #save-game{top:max(5px,env(safe-area-inset-top));right:calc(101px + env(safe-area-inset-right));min-height:29px;padding:5px 8px;font-size:11px}
 }
@@ -93,15 +97,39 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch
 #intermission button{position:absolute;z-index:1;min-height:44px;padding:8px 14px;touch-action:manipulation;font:600 13px sans-serif;background:#071426d9;border:1px solid #92cde788;color:#effbff;border-radius:6px}
 #eyecatch-skip{top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
 #eyecatch-resume{bottom:12%;left:50%;transform:translateX(-50%)}
-.stage9-counter .burner-control{display:flex!important}
+.mobile-actions .air-fire{display:none}
+.stage9-counter .air-fire,.stage9-counter .burner-control{display:flex!important}
+/* Keep the other thumb controls in place until Garma's transmission ends. */
+.stage9-jump-wait .burner-control,.stage9-jump-wait .burner-control button{visibility:hidden;pointer-events:none}
+.stage9-jump-pulse .burner-control button{background:#123b54;border:2px solid #fff37d;color:#fff9c9;box-shadow:0 0 0 3px #ffd94777,0 0 18px #ffd947}
+@media(prefers-reduced-motion:no-preference){
+ .stage9-jump-pulse .burner-control button{animation:stage9-jump-ready .67s ease-in-out infinite}
+}
+@keyframes stage9-jump-ready{
+ 0%,100%{background:#ffe15d;color:#132334;box-shadow:0 0 0 4px #fffac78c,0 0 21px #ffd535}
+ 50%{background:#123b54;color:#fff9c9;box-shadow:0 0 0 1px #ffed6466,0 0 4px #ffd535}
+}
+.stage9-counter .air-fire button{background:#632e1cde;color:#ffecd9;border-color:#ffb57e}
+.stage9-counter .air-fire button:active{background:#c45824}
+.stage9-counter .mobile-actions>div:first-child{align-self:center}
+.stage9-counter .mobile-actions [data-key="KeyX"]{height:42px;width:42px;font-size:17px}
+.stage9-counter .mobile-actions span{color:white;font-size:11px;text-shadow:0 1px 3px #00122c,0 0 4px #00122c}
+
 .stage9-counter .mobile-actions{gap:10px}
-@media(max-width:900px),(any-pointer:coarse){.stage9-counter .powerbar{width:calc(100% - 188px)}}
+@media(max-width:900px),(any-pointer:coarse){.stage9-counter .powerbar{width:calc(100% - 215px)}}
 .stage9-defense #power{display:flex;gap:8px;align-items:center}
 .stage9-defense #power .cannon-name{flex:0 1 auto;font-weight:bold;color:#fff0be;border:0;white-space:nowrap;background:transparent}
 .stage9-defense #power .cannon-track{flex:1;height:7px;padding:0;background:#142637;border:0;overflow:hidden}
 .stage9-defense .cannon-track i{display:block;height:100%;background:#ffcf62;transform-origin:left}
 .stage9-defense #power .cannon-status{flex:0 0 72px;white-space:nowrap;border-color:#ffdb8a;color:#ffe9a0;background:#241d15}
 
-.stage9-scene .mobile-actions,.stage9-scene .powerbar,.stage9-scene #player-hud{opacity:0;pointer-events:none;transition:opacity .4s}
-.stage9-scene .mobile-actions button{pointer-events:none}
+/* Reserve the approved Gaw corner only while it is playing on landscape phones. */
+@media (orientation:landscape) and (max-width:900px),(orientation:landscape) and (any-pointer:coarse){
+ .stage9-gaw main>header{right:calc(33.75vw + 8px)}
+ .stage9-gaw #save-game{right:calc(33.75vw + 101px)}
+ .stage9-gaw .topline{width:calc(66.25% - 155px);letter-spacing:0}
+ .stage9-gaw .topline b{margin-left:3px}
+}
+.stage9-chase .mobile-actions,.stage9-chase .powerbar,.stage9-scene .mobile-actions,.stage9-scene .powerbar,.stage9-scene #player-hud{opacity:0;pointer-events:none;transition:opacity .4s}
+.stage9-scene .mobile-actions button,.stage9-chase .mobile-actions button{pointer-events:none}
 .stage8-scope .powerbar,.stage8-scope #player-hud,.stage8-sniper-result .mobile-actions,.stage8-sniper-result .topline{visibility:hidden}
