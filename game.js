@@ -171,24 +171,25 @@ const rand=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const stars=Array.from({length:160},()=>({x:rand(0,W),y:rand(0,H),r:rand(.6,1.9),depth:rand(.1,.65)}));
 function tone(freq,duration=.08,type='square',volume=.025){if(muted||voiceRemaining>0||battleDialogue?.audible||airComms?.audible)return;if(voiceRemaining>0)volume*=.08;try{audio??=window.GameSound?.context()||new(window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(35,freq*.4),audio.currentTime+duration);g.gain.setValueAtTime(volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration)}catch{}}
 const bgm=document.getElementById('bgm');
-const stageBgm={ground:'game-assets/audio/gundam-kidou-m7.mp4?v=475',space:'game-assets/audio/nagai-nemuri.mp4?v=475'};
+window.GameSound?.prepareBgm?.(bgm);
+const stageBgm={ground:'game-assets/audio/gundam-kidou-m7.mp4?v=476',space:'game-assets/audio/nagai-nemuri.mp4?v=476'};
 let resultBgmActive=false,stage3CharMusicActive=false,magellanBgmGain=1;
 const stage3CharPreludeVolume=.80;
-const stage3CharMusicSource='game-assets/audio/gundam-in-peril-v185.mp4?v=475';
+const stage3CharMusicSource='game-assets/audio/gundam-in-peril-v185.mp4?v=476';
 const bufferedStage3CharMusic=window.GameSound?.create(stage3CharMusicSource);
 let stage3CharMusic=bufferedStage3CharMusic||(window.Audio?new window.Audio(stage3CharMusicSource):null);
 if(stage3CharMusic){stage3CharMusic.preload='none';stage3CharMusic.loop=true;}
-const stage8EndingMusic=window.GameSound?.create('game-assets/audio/stage8-saint-ange-music.wav?v=475')||(window.Audio?new window.Audio('game-assets/audio/stage8-saint-ange-music.wav?v=475'):null);
+const stage8EndingMusic=window.GameSound?.create('game-assets/audio/stage8-saint-ange-music.wav?v=476')||(window.Audio?new window.Audio('game-assets/audio/stage8-saint-ange-music.wav?v=476'):null);
 if(stage8EndingMusic){stage8EndingMusic.preload='none';stage8EndingMusic.loop=false;}
 let stage8EndingMusicActive=false;
 function stage8EndingMusicWanted(){return !!stage8EndingMusic&&stageNumber===8&&state==='playing'&&!resultBgmActive&&!!stageEight?.endingMusicActive;}
-const stage7AirMusic=window.GameSound?.create('game-assets/audio/stage7-air-combat.mp4?v=475')||(window.Audio?new window.Audio('game-assets/audio/stage7-air-combat.mp4?v=475'):null);
+const stage7AirMusic=window.GameSound?.create('game-assets/audio/stage7-air-combat.mp4?v=476')||(window.Audio?new window.Audio('game-assets/audio/stage7-air-combat.mp4?v=476'):null);
 if(stage7AirMusic){stage7AirMusic.preload='none';stage7AirMusic.loop=true;}
 let stage7AirMusicActive=false;const audioMixTest={active:false,mode:'both',key:'stage7SaylaReturn',scene:{}};
 function stage7AirMusicWanted(){return !(audioMixTest.active&&audioMixTest.mode==='voice')&&!!stage7AirMusic&&stageNumber===7&&!resultBgmActive&&state==='playing'&&['fall','landing','shipExit','charDescent'].includes(stageSeven.snapshot().phase);}
 // One continuous track: the intro plays once, then six returns to the drum
 // passage, followed by the original ending. Never loop back to the intro.
-const sortieMusicFile='game-assets/audio/stage9-fear-of-battle-6x.mp4?v=475';
+const sortieMusicFile='game-assets/audio/stage9-fear-of-battle-6x.mp4?v=476';
 const stage9SortieMusic=window.GameSound?.createStream?.(sortieMusicFile)||(window.Audio?new window.Audio(sortieMusicFile):null);
 if(stage9SortieMusic){stage9SortieMusic.preload='none';stage9SortieMusic.loop=false;}
 let stage9SortieActive=false,stage9SortieDone=false;
@@ -196,7 +197,7 @@ function currentBgm(){return stage9SortieActive&&!resultBgmActive?stage9SortieMu
 function beginStage3CharMusic(){if(!stage3CharMusic||stage3CharMusicActive)return;stopBgm();stage3CharMusicActive=true;bgmBlocked=false;rewindMedia(stage3CharMusic);stage3CharMusic.volume=stage3CharPreludeVolume;}
 function endStage3CharMusic(){if(!stage3CharMusicActive)return;stopBgm();stage3CharMusicActive=false;bgmBlocked=false;}
 
-const resultBgmTracks=['game-assets/audio/result-affection.mp4?v=475','game-assets/audio/result-relief.mp4?v=475'];
+const resultBgmTracks=['game-assets/audio/result-affection.mp4?v=476','game-assets/audio/result-relief.mp4?v=476'];
 function selectStageBgm(){stage9SortieActive=false;stage8EndingMusicActive=false;stage7AirMusicActive=false;endStage3CharMusic();resultBgmActive=false;const source=groundStage||stageNumber===6||stageNumber===8||stageNumber===9?stageBgm.ground:stageBgm.space;if(!(bgm.src||'').endsWith(source))bgm.src=source;}
 const scriptedVoiceDurations={stage8MsReport:4.15,stage8Cabin:9.97,stage8Approach:57.35002267573696,stage8ForcedLanding:26,stage8Landing:34.05,stage8Family:21,stage8ReconReturn:14,stage8Sniper:5.5,stage8SniperAmuro:1.46,stage8SniperZeon:1.93,stage8SniperWish:1.61,stage8SniperCrash:4.16,stage8GarmaOrder:6.4,stage9Catapult:16,stage8CannonDrop:19.77,stage8Epilogue:33.25,stage7GroundEpilogue:55,stage7SaylaReturn:16.0,stage7BeamOveruse:1.75,stage7WhereChar:0.64,stage7CharFreefall:4.58,stage7FallThought:5.1,stage7FallShout:1.85,stage7GundamLaunch:1.3,stage7ZakuDescentWarning:3.42,stage7AmuroSaylaRefit:16,stage7CharSortieOrder:10,stage7BrightAttackOrder:1.75,stage7AmuroWbSighting:42,stage7ChaseReinforcements:7,stage7CharRetreatOrder:6.8,stage7AmuroWbSupport:13,stage7AmuroBrightCall:18,stage7AmuroStopChar:2.75,stage7KomusaiDescend:4.62,stage7GarmaSupport:3.4,stage7SaylaCall:46,stage7KomusaiIntro:43.3,stage7CoreDialogue:30.55,stage7CoreCountdown:32.85,stage6FinaleGarma:22,stage6FinaleAmuro:2.8,stage6FinaleHayato:.71,stage6Battle152_1:1.14,stage6Battle158:5.05,stage6Battle169:3.63,stage6Battle170:2.67,stage6Battle175:2,stage6Battle177:2.21,stage6Battle178:2.41,stage6Battle183:5,stage6Battle184:5,stage6Battle186:5,stage6Battle069:1.79,stage6Battle107:2.55,stage6AmuroFall:15.7,stage6AmuroHold:9.5,stage6AmuroLaunch:26.05,stage4AmuroCharIdentity:4.27,stage5DuelFinish:0.98,stage5DuelDefy:1.08,stage5DuelPilot:3.15,stage5DuelTime:1.13,stage5DuelCrown:4.62,stage5KomChargeDialogue:14.4,stage5KomPraise:1.35,stage5KomDeath:9.6,stage5CrownBackgroundOrder:14.58,stage5CapsuleAttackerDeath:14.65,stage5CapsuleRecovery:12.6,stage5CharSpareRetreat:2.23,stage5SecondMissileWave:10.23,stage5CapsuleMissiles:10,stage5CharAttackOrder:6.3,stage5DrenMissileOrder:11.7,stage5EarthDescent:21.45,stage5AfterReentry:47.8,stage5MiraiCountdown:17.4,stage5CharAfterCooling:17.7,stage5AmuroCooling:28,stage5CrownScream:4.85,stage5BrightReturn:3.54,stage5TellAmuro:31.9,stage5CrownFinal:27.95,stage5CharRecovery:11.5,stage4CharArrivalVoice:6.89,charStage3Voice:6.89,charStage3Retreat:12,charTauntAmai:.46,charTauntPilot:1.09,charTauntOsoi:.76,gademSupplyOrders:13.53,gademSupplyDelivered:1.68,gademChargeDialogue:18,charStopGadem:2.47,gademTooFar:1.67,gademDefeatDialogue:10,brightFallBack:5.37,charStage3Epilogue:28,magellanSortieVoice:9.85,magellanMainGunOrderVoice:12.78,magellanMainGunFireVoice:40.48,magellanDemolitionVoice:4.4,magellanWakkeinVoice:.87,magellanCharDialogueVoice:39,stage4BoardingVoice:5.73,stage4BoardingReplyVoice:7.62};
 const boardingVoices={order:'stage4BoardingVoice',reply:'stage4BoardingReplyVoice'};
@@ -309,7 +310,7 @@ function advanceAudioQueue(dt){
   Promise.resolve(ready).then(done,done);
  }catch{done();}
 }
-if(window.Audio)for(const [name,file] of Object.entries(sfxFiles))sfxPool[name]=Array.from({length:(scriptedVoiceDurations[name]||name==='geneVoice'||name==='denimVoice'||name==='temVoice'||name==='geneRallyVoice'||name==='geneTauntVoice'||name==='geneDeathVoice'||name==='denimReactionVoice'||name==='geneJumpVoice'||name==='breachVoice'||name==='denimFuryVoice'||name==='geneExplosion')?1:3},()=>{const src='game-assets/audio/'+file+(file.endsWith('.mp4')?'':'.wav')+'?v=475',spoken=name.endsWith('Voice')||name.startsWith('equipVoice')||scriptedVoiceDurations[name],media=(spoken?window.GameSound?.createVoice?.(src,{clean:name.startsWith('magellan')||name.startsWith('stage7')||name.startsWith('stage8')||name.startsWith('stage9'),end:name==='stage8MsReport'?4.15:undefined}):null)||window.GameSound?.create(src)||new window.Audio(src);media.preload='none';return media;});
+if(window.Audio)for(const [name,file] of Object.entries(sfxFiles))sfxPool[name]=Array.from({length:(scriptedVoiceDurations[name]||name==='geneVoice'||name==='denimVoice'||name==='temVoice'||name==='geneRallyVoice'||name==='geneTauntVoice'||name==='geneDeathVoice'||name==='denimReactionVoice'||name==='geneJumpVoice'||name==='breachVoice'||name==='denimFuryVoice'||name==='geneExplosion')?1:3},()=>{const src='game-assets/audio/'+file+(file.endsWith('.mp4')?'':'.wav')+'?v=476',spoken=name.endsWith('Voice')||name.startsWith('equipVoice')||scriptedVoiceDurations[name],media=(spoken?window.GameSound?.createVoice?.(src,{clean:name.startsWith('magellan')||name.startsWith('stage7')||name.startsWith('stage8')||name.startsWith('stage9'),end:name==='stage8MsReport'?4.15:undefined}):null)||window.GameSound?.create(src)||new window.Audio(src);media.preload='none';return media;});
 function rewindMedia(media){try{media.currentTime=0;}catch{ /* Some mobile browsers reject seeks before metadata is available. */ }}
 function resetSoundPlayback(){airComms?.close();clearEpisodeAudio();pausedVoice=null;stage8EndingMusicActive=false;stage8EndingMusic?.pause();if(stage8EndingMusic)rewindMedia(stage8EndingMusic);magellanBgmGain=1;requestedVoiceMedia=null;lastRifleSound=-Infinity;voiceEpoch++;voicePending=null;voiceRemaining=0;charMoveActive=false;for(const pool of Object.values(sfxPool))for(const media of pool){media.pause();rewindMedia(media);media.volume=.9;}}
 function voiceUnavailable(media){
@@ -368,7 +369,7 @@ function beginStageFiveRelief(){if(resultBgmActive&&(bgm.src||'').includes('resu
 let pendingResultTrack=null,resultMusicPreload=null;
 function preloadStageSixFinale(){
  for(const name of ['stage6FinaleAmuro','stage6FinaleHayato','stage6FinaleGarma','stage6FinaleSlash'])queueAudio(name);
- const portrait=new Image();portrait.src='assets/result-gundam.webp?v=475';
+ const portrait=new Image();portrait.src='assets/result-gundam.webp?v=476';
  pendingResultTrack=resultBgmTracks[Math.floor(Math.random()*resultBgmTracks.length)];
  if(window.Audio){
   resultMusicPreload=new window.Audio();resultMusicPreload.preload='none';
@@ -434,6 +435,7 @@ function updateBgm(dt=0){
   if(stage3CharMusicActive&&music===bufferedStage3CharMusic&&window.Audio){
    music.pause();
    stage3CharMusic=new window.Audio(stage3CharMusicSource);
+   window.GameSound?.prepareBgm?.(stage3CharMusic);
    stage3CharMusic.loop=true;
    updateBgm(0);
    return;
@@ -472,7 +474,7 @@ function luna2ArtTasks(){
  images.luna2Tiles={};
  return maze.tileIds.map(id=>async()=>{
   const im=new Image();
-  im.src='game-assets/backgrounds/stage4/luna2-tile-'+id+'-open.png?v=475';
+  im.src='game-assets/backgrounds/stage4/luna2-tile-'+id+'-open.png?v=476';
   await decodeImage(im);
   const sample=document.createElement('canvas');
   sample.width=maze.tileCols;sample.height=maze.tileRows;
@@ -688,7 +690,7 @@ function beginIntermission(opening=false){
 function playEpisodeClip(kind,episode,mobile){
  const opening=kind==='opening',title=kind==='title',label=opening?'ナレーション':title?'タイトルコール':'予告',subject='第'+episode+'話';
  const file=opening?(mobile?'opening-mobile-01':'opening-01'):kind+'-'+String(episode).padStart(2,'0');
- const source='game-assets/video/'+file+'.mp4?v=475';
+ const source='game-assets/video/'+file+'.mp4?v=476';
  const panel=document.createElement('section');panel.id='episode-preview';panel.setAttribute('aria-label',subject+' '+(opening?'冒頭ナレーション':title?label:'次回予告'));
  panel.innerHTML='<video preload="none" playsinline webkit-playsinline disablepictureinpicture></video>'+
   '<span role="status" hidden></span><button type="button" id="preview-resume" hidden>タップして'+label+'を再生</button><button type="button" id="preview-skip">スキップ ▶▶</button>';

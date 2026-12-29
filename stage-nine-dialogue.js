@@ -4,8 +4,8 @@
 // Cut points in frames: 120, 696, 3879. Keep gawStart for the late developer route.
 const KAI_INTRO=5,GARMA_CHAR=24,WHITE_BASE=132.625,GAW_BRIDGE=37;
 const BUBBLE_START=KAI_INTRO+GARMA_CHAR,GAW_START=BUBBLE_START+WHITE_BASE,DURATION=GAW_START+GAW_BRIDGE;
-const SOURCE='game-assets/video/stage9-defense-dialogue.mp4?v=475';
-const JUMP_SOURCE='game-assets/video/stage9-garma-jump-v471.mp4?v=475',JUMP_DURATION=14.75;
+const SOURCE='game-assets/video/stage9-defense-dialogue.mp4?v=476';
+const JUMP_SOURCE='game-assets/video/stage9-garma-jump-v471.mp4?v=476',JUMP_DURATION=14.75;
 root.StageNineDialogue={jumpSource:JUMP_SOURCE,jumpDuration:JUMP_DURATION,introDuration:KAI_INTRO,bubbleStart:BUBBLE_START,gawStart:GAW_START,duration:DURATION,source:SOURCE,width:768,height:432};
 // The radio and kill calls have independent playheads. Only the cue ID and
 // position go into a save. An unavailable sound must never lock the sixth hit.
@@ -16,7 +16,7 @@ root.createStageNineComms=function(isMuted){
  function clip(id){
   if(!radioLengths[id])return null;
   if(!clips.has(id)){
-   const url='game-assets/audio/stage9-radio-'+id+'.wav?v=475';
+   const url='game-assets/audio/stage9-radio-'+id+'.wav?v=476';
    const voice=root.GameSound?.createVoice(url,{clean:true})||(root.Audio?new root.Audio(url):null);
    if(voice){voice.preload='none';clips.set(id,voice);}
   }
@@ -84,11 +84,11 @@ root.createStageNineDialogue=function(api){
   if(warmJump||!appleTouch||!root.Image||!root.GameSound?.createVoice||!root.GameSound.preload)return;
   const sheet=new root.Image();
   // This WAV already ends on the last sample. Let its natural end unlock B.
-  const voice=root.GameSound.createVoice('game-assets/audio/stage9-garma-jump-v474.wav?v=475',{clean:true});
+  const voice=root.GameSound.createVoice('game-assets/audio/stage9-garma-jump-v474.wav?v=476',{clean:true});
   const job=warmJump={sheet,voice,state:'loading'};
   const imageReady=new Promise((resolve,reject)=>{
    sheet.onload=resolve;sheet.onerror=reject;
-   sheet.src='game-assets/video/stage9-garma-jump-v474.webp?v=475';
+   sheet.src='game-assets/video/stage9-garma-jump-v474.webp?v=476';
   });
   Promise.all([imageReady,root.GameSound.preload(voice)]).then(()=>{
    job.state=sheet.naturalWidth===2304&&sheet.naturalHeight===648&&voice.duration>=JUMP_DURATION-.001?'ready':'failed';

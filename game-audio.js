@@ -56,34 +56,53 @@ function nativeAudio(src){
  media.play=function(){attachSource(media);return play.call(media);};
  return media;
 }
-// Stream long, pre-edited tracks instead of allocating minutes of decoded PCM.
-// The element stays attached to the same gain and limiter across pause and save.
-function createStream(src){
- const media=nativeAudio(src),play=media.play;
- let connected=false;
+const iPhone=/\biPhone\b/i.test(root.navigator?.userAgent||'')||root.navigator?.platform==='iPhone';
+// iPhone may ignore HTMLMediaElement.volume and always return 1. Remember the
+// game's target before the first play, including ducking and silent fades.
+// One gain follows the element across src changes, save/continue and pauses.
+function streamGain(media,mixed){
+ const play=media.play;
+ let connected=false,level=media.volume,gain=null;
+ const volume={configurable:true,get:()=>level,set(value){
+  const v=Math.max(0,Math.min(1,value));
+  if(level===v)return;
+  level=v;
+  if(gain)gain.gain.setTargetAtTime(v,gain.context.currentTime,.015);
+ }};
+ if(iPhone)Object.defineProperty(media,'volume',volume);
  media.play=function(){
   if(!connected){
    connected=true;
    try{
     const c=context();
     if(c?.createMediaElementSource){
-     const gain=c.createGain(),bus=mixBus(c);
-     const node=c.createMediaElementSource(media);
-     node.connect(gain);gain.connect(bus);
-     let level=media.volume;
-     media.volume=1;gain.gain.value=level;
-     Object.defineProperty(media,'volume',{get:()=>level,set(value){
-      const v=Math.max(0,Math.min(1,value));
-      if(level===v)return;
-      level=v;gain.gain.setTargetAtTime(v,c.currentTime,.015);
-     }});
+     // The normal BGM on Android plays outside the voice limiter. Only the
+     // pre-mixed long stream (episode 9) uses the shared limiter.
+     const output=mixed?mixBus(c):c.destination;
+     const control=c.createGain();
+     if(!iPhone)level=media.volume;
+     control.gain.value=level;
+     control.connect(output);
+     c.createMediaElementSource(media).connect(control);
+     gain=control;
+     if(!iPhone){
+      media.volume=1;
+      Object.defineProperty(media,'volume',volume);
+     }
     }
-   }catch{/* Native volume remains available without a Web Audio source. */}
+   }catch{/* Keep native playback when no media source is available. */}
+   if(iPhone&&!gain){
+    delete media.volume;
+    media.volume=level;
+   }
   }
   return play.call(media);
  };
  return media;
 }
+function prepareBgm(media){return iPhone&&media?streamGain(media,false):media;}
+// Stream long, pre-edited tracks instead of allocating minutes of decoded PCM.
+function createStream(src){return streamGain(nativeAudio(src),true);}
 // HTMLAudio.load() returns before data arrives. Wait here, never in the game loop.
 function preload(media){
  if(!media||!media.paused)return;
@@ -139,6 +158,6 @@ function boundedVoice(media,end){if(!Number.isFinite(end)||end<=0)return media;l
  const finish=()=>{clear();media.pause();try{media.currentTime=end;}catch{}finished=true;media.dispatchEvent(new root.Event('ended'));};
  const arm=()=>{clear();if(media.paused||media.ended)return;const remaining=end-media.currentTime;if(remaining<=.005){finish();return;}timer=setTimeout(arm,Math.max(5,remaining/(media.playbackRate||1)*1000));};
  media.addEventListener('play',()=>{finished=false;arm();});media.addEventListener('playing',arm);media.addEventListener('timeupdate',arm);media.addEventListener('ratechange',arm);media.addEventListener('pause',clear);media.addEventListener('ended',clear);media.addEventListener('seeking',()=>{if(media.currentTime<end-.005)finished=false;clear();});media.addEventListener('seeked',arm);return media;}
-root.GameSound={context,preload,clearEpisode,createStream,setMixSafety(enabled){safeMix=!!enabled;configureMix();},unlock(){const c=context();return c?c.resume():Promise.resolve();},create(src){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src):nativeAudio(src);},createVoice(src,options={}){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src,true,!!options.clean,options.end):boundedVoice(nativeAudio(src),options.end);}};
+root.GameSound={context,preload,clearEpisode,prepareBgm,createStream,setMixSafety(enabled){safeMix=!!enabled;configureMix();},unlock(){const c=context();return c?c.resume():Promise.resolve();},create(src){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src):nativeAudio(src);},createVoice(src,options={}){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src,true,!!options.clean,options.end):boundedVoice(nativeAudio(src),options.end);}};
 })(window);
 
