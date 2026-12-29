@@ -1,7 +1,7 @@
 'use strict';
 // Stage-one camera sequence. Combat coordinates and input sensitivity stay unchanged.
 window.createGroundBossIntro = function({canvas,ctx,width:W,height:H,images,background}) {
-  const src='game-assets/audio/ground-boss-dialogue.wav?v=467';
+  const src='game-assets/audio/ground-boss-dialogue.wav?v=473';
   const voice=window.GameSound?.createVoice?.(src)||window.GameSound?.create(src)||new Audio(src);
   voice.preload='none';voice.volume=1;
   const shot=document.createElement('canvas');shot.width=W;shot.height=H;

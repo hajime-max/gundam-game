@@ -8,7 +8,7 @@ root.createStageNine=function(api){
  const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
  const blend=(a,b,t)=>a+(b-a)*t;
  const gear=['laser','missile','double','spread','hammer','javelin','javelinVertical','options','evolved','shield','rapid','equipmentHistory'];
- const DEFENSE=root.StageNineDialogue?.duration||198.625, DECK_WAIT=2.75, FUEL=12, END=8, SKY=1000;
+ const DEFENSE=root.StageNineDialogue?.duration||198.625, DECK_WAIT=2.75, FUEL=12, SKY=1000;
  // Let the player reach full scroll without disappearing under the mobile HUD.
  const CEILING=170-SKY;
  const JUMP_DELAY=2.5,JUMP_PULSE=6;
@@ -16,7 +16,7 @@ root.createStageNine=function(api){
  function jumpPlaying(){return s.phase==='counter'&&s.jumpDialogue&&!s.jumpDialogue.done&&s.t>=JUMP_DELAY;}
  let s;
  function reset(){
-  api.radio?.close();
+  api.radio?.close();api.comms?.close();
   s={phase:'defense',t:0,age:0,top:396,bottom:635,camera:0,scroll:0,walk:0,moving:false,
    tank:{x:92,y:514},cannon:{x:168,y:430},shells:[],cooldown:0,retreat:null,garmaGone:false,
    fuel:FUEL,flying:false,falling:false,dropSpeed:0,grounded:0,lowFuel:false,
@@ -75,11 +75,70 @@ root.createStageNine=function(api){
    api.radio.bind(s.jumpDialogue,'jump');
   }
   s.countCue=null;
-  if(!leader)api.prepareCountVoices?.();
+  s.comms=newComms();s.supportIntense=leader;
+  s.jumpCallPlayed=leader;
   s.sent=s.kills=leader?7:0;
   s.commandAt=leader?.5:null;
   s.formationKills={};
+  prepareRadio();
  }
+ // The newly edited pursuit recording mentions the transport at 19.80 s.
+ // Start its entrance slightly earlier so it is visible on the spoken cue.
+ const TRANSPORT_ENTRY=19.80-.35,ENTRY_ANIMATION=5.72;
+ function newComms(){return {cue:null,queue:[],half:false,quiet:3,last:null};}
+ function prepareRadio(){
+  const a=s.comms;
+  if(!a)return;
+  if(a.cue)api.prepareComms?.(a.cue.id,...a.queue);
+  if(s.phase!=='counter')return;
+  // Fit the first reactions in the mobile voice cache before warming later kills.
+  if(!s.jumpCallPlayed)api.prepareComms?.('001');
+  if(!s.kills)api.prepareCountVoices?.(0,2);
+  if(s.kills<1||s.countCue?.name==='stage9Count1')api.prepareComms?.('004');
+  if(s.kills>0&&s.kills<7)api.prepareCountVoices?.(s.kills<3?1:2);
+  if(s.kills>=5&&s.commandStart==null)api.prepareComms?.('018','022');
+  if(s.commandStart!=null)api.prepareComms?.('033','036','030','031');
+ }
+ function queueLine(id){
+  const a=s.comms;
+  if(!a||!api.comms)return;
+  if(a.cue){a.queue.push(id);return;}
+  a.cue={id,position:0};
+  api.comms.tick(a.cue,0,!!s.countCue);
+ }
+ function airTalk(dt){
+  const a=s.comms;
+  if(!a||!api.comms)return;
+  if(a.cue){
+   if(!api.comms.tick(a.cue,dt,!!s.countCue))return;
+   const id=a.cue.id;
+   a.cue=null;
+   if(id==='004')s.supportIntense=true;
+   if(id==='036'&&s.phase==='ending')s.fadeAt=Math.max(6,s.t);
+   if(a.queue.length)queueLine(a.queue.shift());
+   else a.quiet=2.5+Math.random()*3;
+  }else if(s.phase==='counter'&&s.commandStart!=null&&!s.retreat&&!api.player().dying){
+   a.quiet-=dt;
+   if(a.quiet<=0){
+    const id=a.last?(a.last==='030'?'031':'030'):(Math.random()<.5?'030':'031');
+    a.last=id;queueLine(id);
+   }
+  }
+ }
+ function filterDamage(e,damage){
+  const a=s.comms;
+  if(a&&s.phase==='counter'){
+   // Protect the next kill, whichever escort the player targets. A pause or
+   // save holds the same radio cue, so neither can shorten this protection.
+   if(e.escort&&s.kills===0&&a.cue?.id==='001')return 0;
+   if(e.escort&&s.kills===5&&a.cue?.id==='004')return 0;
+   if(e.stage9Kind==='garma'&&!a.half&&damage>0&&e.hp>0&&e.hp-damage<=e.max/2){
+    a.half=true;queueLine('033');
+   }
+  }
+  return combat.filterDamage(e,s,damage);
+ }
+ function fadeAt(){return s.fadeAt??(s.comms?.cue?Infinity:6);}
  function exchange(){
   api.radio?.close();
   const p=api.player();
@@ -135,9 +194,15 @@ root.createStageNine=function(api){
   const r=s.retreat,p=api.player(),{W,H}=api;
   if(r.chasing&&p.dying>0)return;
   const start=r.entry??={x:p.x,y:p.y+s.camera,lift:s.camera};
+  // Hold the turn while queued dialogue finishes, then track actual playback.
+  const cue=s.comms?.cue;
+  if(cue){
+   const elapsed=cue.id==='036'?cue.position:0;
+   s.chaseExtra=r.age+dt+TRANSPORT_ENTRY-ENTRY_ANIMATION-elapsed;
+  }
   combat.escape(s,dt);
   if(s.garmaGone){beginLanding();return;}
-  const t=r.age,finish=root.StageNineDopp.extra+5.2;
+  const t=r.age,finish=(s.chaseExtra??root.StageNineDopp.extra)+5.2;
   if(t<1.8){
    const u=ease((t-.34)/1.46);
    s.camera=t<1.21?start.lift:0;
@@ -168,15 +233,18 @@ root.createStageNine=function(api){
   const p=api.player(),u=clamp(s.t/4.6,0,1);
   p.x=api.W*blend(.27,.42,1-(1-u)**2);
   p.y=blend(api.H*.282,Math.min(api.H*.743,s.bottom-14),ease((s.t-.72)/3.88));
-  if(s.t>=END&&!s.done){s.done=true;api.complete();}
+  if(s.t>=fadeAt()+2&&!s.done){s.done=true;api.complete();}
  }
  function update(dt){
   floor();
   s.t+=dt;
+  if(s.phase==='escape'&&s.retreat?.chasing&&api.player().dying>0){api.comms?.pause();return;}
+  airTalk(dt);
   if(s.phase==='ending'){land();return;}
   if(s.phase==='escape'){chase(dt);return;}
   if(s.retreat&&!api.player().dying){
    s.phase='escape';s.t=0;s.flying=s.falling=false;
+   s.shells=[];s.rings=[];queueLine('036');
    clearActions();api.ceaseFire();return;
   }
   // Match the 70 px/s ground pickups. Keep the camera moving through the
@@ -200,7 +268,18 @@ root.createStageNine=function(api){
     if(s.fuel>3)s.lowFuel=false;
    }
   }
+  const first=s.countCue?.name==='stage9Count1',leader=s.commandStart;
   combat.update(s,dt);
+  if(!defense&&s.comms){
+   if(first&&!s.countCue){
+    if(api.comms)queueLine('004');else s.supportIntense=true;
+    api.prepareCountVoices?.(2);
+   }
+   if(s.kills>=5&&!s.comms.prepared){s.comms.prepared=true;prepareRadio();}
+   if(leader==null&&s.commandStart!=null){
+    queueLine('018');queueLine('022');prepareRadio();
+   }
+  }
   if(p.dying>0)return;
   if(defense&&(api.radio?s.dialogue.done:s.t>=DEFENSE-1e-7)){exchange();return;}
  }
@@ -242,6 +321,11 @@ root.createStageNine=function(api){
   }
   const minY=s.flying||s.falling?CEILING:s.top;
   p.y=clamp(p.y,minY,s.bottom);
+  // Trigger on actual ascent, never on a blocked B press or the launch movie.
+  if(s.phase==='counter'&&s.flying&&!s.jumpCallPlayed&&p.y<oldY){
+   s.jumpCallPlayed=true;
+   queueLine('001');
+  }
   track();
   api.clampTarget(minY,s.bottom);
   s.moving=Math.hypot(p.x-oldX,p.y-oldY)>.01;
@@ -264,7 +348,7 @@ root.createStageNine=function(api){
  reset();
  return {
   reset,begin,update,afterMove,respawn,shoot,flight,
-  filterDamage:(e,damage)=>combat.filterDamage(e,s,damage),
+  filterDamage,
   onKilled:e=>combat.onKilled(e,s),
   hitTank(b){
    if(Math.hypot(b.x-s.tank.x,b.y-s.tank.y)>25)return false;
@@ -290,7 +374,11 @@ root.createStageNine=function(api){
    if(s.phase==='swap')return 1-ease(s.t/.7);
    if(s.phase==='counter'&&s.departure)return ease(s.t/.5);
    return s.phase==='escape'?1-ease(s.t/1.15):s.phase==='ending'?1-ease(s.t/1.4):1;},
-  get musicGain(){return (s.phase==='ending'?1-ease((s.t-6)/2):1)*(api.radio?.audible||s.phase==='swap'&&s.deck?.release===null ? .18 : 1);},
+  get sortie(){return s.phase!=='defense';},
+  get musicGain(){
+   if(s.phase==='defense')return api.radio?.audible?.18:1;
+   return s.phase==='ending'?1-ease((s.t-fadeAt())/2):1;
+  },
   get falling(){return s.falling;},
   get cooldown(){return s.cooldown;},
   get bonus(){return 3000+(s.defenseLosses===0?1000:0);},
@@ -301,7 +389,10 @@ root.createStageNine=function(api){
    if(s.phase==='defense')api.radio?.draw(art.carrierPose(s));
    else if(jumpPlaying())api.radio?.draw();
   },
-  syncMedia:(running,muted)=>api.radio?.sync(!!(running&&(s.phase==='defense'||jumpPlaying())),muted),
+  syncMedia(running,muted){
+   api.radio?.sync(!!(running&&(s.phase==='defense'||jumpPlaying())),muted);
+   if(!running||muted)api.comms?.pause();
+  },
   dialogueStatus:()=>api.radio?.snapshot(),
   drawEnemy:e=>art.drawEnemy(e,s),
   drawPlayer:alpha=>art.drawPlayer(s,alpha),
@@ -309,6 +400,7 @@ root.createStageNine=function(api){
   drawOverlay:()=>art.drawOverlay(s),
   saveState:()=>s,
   loadState(saved){
+   api.comms?.close();
    s=saved;floor();s.camera=0;
    if(s.phase==='defense'){s.dialogue??={position:Math.min(s.t,169.605),duration:169.625,started:s.t>0,done:false};api.radio?.bind(s.dialogue);}
    else if(s.phase==='counter'&&s.jumpDialogue&&!s.jumpDialogue.done)api.radio?.bind(s.jumpDialogue,'jump');
@@ -318,7 +410,6 @@ root.createStageNine=function(api){
     for(const e of api.enemies())if(e.stage9Kind&&e.stage9Kind!=='dopp')e.retreated=true;
     s.raidWave=0;
    }
-   if(s.phase==='counter'&&s.kills<7)api.prepareCountVoices?.();
    if(s.phase==='counter'&&s.sent==null){
     // v455 used time-based reinforcements. Keep an active leader and saved HP.
     const boss=s.deepGarma||api.enemies().find(e=>e.stage9Kind==='garma'&&e.hp>0);
@@ -334,6 +425,16 @@ root.createStageNine=function(api){
     else s.t=0;
    }
    if(s.phase==='counter'||s.phase==='escape')combat.restoreAircraft(s);
+   if(s.phase==='counter'&&!s.comms){
+    // Older saves have no radio playhead. Do not replay prior exchanges.
+    s.comms=newComms();
+    const boss=s.deepGarma||api.enemies().find(e=>e.stage9Kind==='garma');
+    s.comms.half=!!boss&&boss.hp<=boss.max/2;
+    s.supportIntense=s.kills>0&&s.countCue?.name!=='stage9Count1';
+   }
+   // Older saves do not record the jump. Skip it if flight is already under way.
+   if(s.phase==='counter')s.jumpCallPlayed??=!!(s.kills||s.flying||s.falling||s.fuel<FUEL||s.commandStart!=null);
+   prepareRadio();
    if(s.phase==='swap'){
     api.clearFront();
     if(!s.deck){s.t=0;s.outgoing=[];s.departure={x:s.cannon.x,y:s.cannon.y};prepareDeck();}

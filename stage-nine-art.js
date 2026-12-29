@@ -238,10 +238,11 @@ root.createNineArt=function(api){
    ctx.save();ctx.globalAlpha=1-smooth((s.t-4.6)/.54);
    dust(p.x+8,floor-1,s.t-4.6,27);ctx.restore();
   }
-  if(s.t>6){ctx.fillStyle='rgba(0,0,0,'+smooth((s.t-6)/2)+')';ctx.fillRect(0,0,W,H);}
+  const fadeAt=s.fadeAt??(s.comms?.cue?Infinity:6);
+  if(s.t>=fadeAt){ctx.fillStyle='rgba(0,0,0,'+smooth((s.t-fadeAt)/2)+')';ctx.fillRect(0,0,W,H);}
  }
  function escapeView(s){
-  const e=s.retreat,extra=root.StageNineDopp.extra;
+  const e=s.retreat,extra=s.chaseExtra??root.StageNineDopp.extra;
   const t=s.phase==='ending'?6.45+extra+s.t:e.age,exit=t-extra;
   ctx.save();
   // Same horizontal tracking scale and sky crop as the Core Fighter chase.
@@ -415,9 +416,10 @@ root.createNineArt=function(api){
   const drew=drawGundam(p,s);ctx.restore();return drew;
  }
  function artillery(s){
+  if(s.phase!=='defense'&&s.phase!=='counter')return;
   ctx.save();ctx.lineCap='round';
   for(const b of s.shells){
-   if(b.owner!=='player'&&Number.isFinite(b.targetX)&&Number.isFinite(b.targetY)){
+   if(!b.groundOnly&&b.owner!=='player'&&Number.isFinite(b.targetX)&&Number.isFinite(b.targetY)){
     const x=b.targetX,y=b.targetY;
     const r=12+22*(1-clamp(b.age/(b.flight||1)));
     ctx.strokeStyle='#fff6bcce';ctx.lineWidth=2;

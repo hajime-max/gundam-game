@@ -336,7 +336,7 @@ root.createNineCombat=function(api,muzzleOffsets,carrierPose){
  function escape(s,dt){
   const e=s.retreat;
   e.age+=dt;
-  const t=e.age,exit=t-DOPP.extra,turn=smooth(t/.78),track=smooth((t-.36)/1.38);
+  const t=e.age,exit=t-(s.chaseExtra??DOPP.extra),turn=smooth(t/.78),track=smooth((t-.36)/1.38);
   if(t>=.38&&!e.called){e.called=true;api.communication?.();}
   e.facing=t<.38?e.startFacing:1;
   e.bank=e.startBank*(1-turn)+.35*Math.sin(turn*Math.PI)+Math.sin(t*4.2)*.07*track;
@@ -369,6 +369,14 @@ root.createNineCombat=function(api,muzzleOffsets,carrierPose){
   const muzzles=tank?[[12,-27],[27,-21]]:[[16,-23],[31,-19]];
   const tips=muzzleOffsets?.(tank)||muzzles;
   for(let i=0;i<2;i++){
+   // Ground fire stays level with each barrel. It has no airborne target or sound cue.
+   if(s.phase==='counter'){
+    const x=actor.x+tips[i][0],y=actor.y+tips[i][1],vx=(tank?680:770)+i*36;
+    const range=W*(.85+.07*Math.sin(s.age*3+i))-x;
+    s.shells.push({x,y,vx,vy:0,gravity:0,age:0,flight:range/vx,owner,
+     groundOnly:true,radius:tank?24:19,damage:0});
+    continue;
+   }
    const x=actor.x+muzzles[i][0],y=actor.y+muzzles[i][1];
    let targetX,targetY,flight,gravity;
    if(manual){
@@ -388,7 +396,7 @@ root.createNineCombat=function(api,muzzleOffsets,carrierPose){
     muzzleDX:tips[i][0]-muzzles[i][0],muzzleDY:tips[i][1]-muzzles[i][1],
     radius:manual?55:tank?65:50,damage:manual?3:2});
   }
-  api.supportShot?.();
+  if(s.phase==='defense')api.supportShot?.();
  }
  function fire(s){
   const p=api.player();
@@ -403,9 +411,10 @@ root.createNineCombat=function(api,muzzleOffsets,carrierPose){
    const step=Math.min(dt,b.flight-b.age);
    b.age+=step;
    b.x+=b.vx*step;b.y+=(b.vy+b.gravity*step/2)*step;b.vy+=b.gravity*step;
-   if(b.age<b.flight-1e-6&&!api.enemies().some(e=>live(e)&&distance(b,e)<=e.r+b.r))continue;
+   if(b.age<b.flight-1e-6&&(b.groundOnly||!api.enemies().some(e=>live(e)&&distance(b,e)<=e.r+b.r)))continue;
    b.spent=true;
    s.rings.push({x:b.x,y:b.y,r:b.radius,age:0});
+   if(b.groundOnly)continue;
    api.explode?.(b.x,b.y,'#ffbb5c',12,'silent');
    // Snapshot before the first hit can spawn a Magella Top. Direct hits are in this list once.
    const victims=api.enemies().filter(e=>live(e)&&distance(e,b)<=b.radius+e.r);
@@ -414,6 +423,14 @@ root.createNineCombat=function(api,muzzleOffsets,carrierPose){
   s.shells=s.shells.filter(b=>!b.spent);
  }
  function support(s){
+  if(s.phase==='counter'){
+   if(!s.supportIntense)return;
+   s.cannon.groundAt??=s.age;
+   s.tank.groundAt??=s.age+.27;
+   if(s.age>=s.cannon.groundAt){firePair(s,s.cannon,'cannon');s.cannon.groundAt=s.age+.54;}
+   if(s.age>=s.tank.groundAt){firePair(s,s.tank,'tank');s.tank.groundAt=s.age+.73;}
+   return;
+  }
   s.tankAt??=2.85;
   if(s.age<s.tankAt-1e-6)return;
   const target=interceptRaid();
@@ -465,9 +482,9 @@ root.createNineCombat=function(api,muzzleOffsets,carrierPose){
    burst(e,dt);
    if(distance(p,e)<e.r+11&&!api.meleeSafe?.(e))api.hit(20,1,e);
   }
-  if(s.phase==='defense')artillery(s,dt);
+  if(s.phase==='defense'||s.shells.length||s.rings?.length)artillery(s,dt);
   schedule(s,dt);
-  if(s.phase==='defense')support(s);
+  support(s);
  }
  // All clocks, shells, formation tallies and off-plane sprites are serialized with s.
  return {update,fire,filterDamage,onKilled,escape,restoreAircraft};

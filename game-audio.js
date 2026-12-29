@@ -56,6 +56,34 @@ function nativeAudio(src){
  media.play=function(){attachSource(media);return play.call(media);};
  return media;
 }
+// Stream long, pre-edited tracks instead of allocating minutes of decoded PCM.
+// The element stays attached to the same gain and limiter across pause and save.
+function createStream(src){
+ const media=nativeAudio(src),play=media.play;
+ let connected=false;
+ media.play=function(){
+  if(!connected){
+   connected=true;
+   try{
+    const c=context();
+    if(c?.createMediaElementSource){
+     const gain=c.createGain(),bus=mixBus(c);
+     const node=c.createMediaElementSource(media);
+     node.connect(gain);gain.connect(bus);
+     let level=media.volume;
+     media.volume=1;gain.gain.value=level;
+     Object.defineProperty(media,'volume',{get:()=>level,set(value){
+      const v=Math.max(0,Math.min(1,value));
+      if(level===v)return;
+      level=v;gain.gain.setTargetAtTime(v,c.currentTime,.015);
+     }});
+    }
+   }catch{/* Native volume remains available without a Web Audio source. */}
+  }
+  return play.call(media);
+ };
+ return media;
+}
 // HTMLAudio.load() returns before data arrives. Wait here, never in the game loop.
 function preload(media){
  if(!media||!media.paused)return;
@@ -111,6 +139,6 @@ function boundedVoice(media,end){if(!Number.isFinite(end)||end<=0)return media;l
  const finish=()=>{clear();media.pause();try{media.currentTime=end;}catch{}finished=true;media.dispatchEvent(new root.Event('ended'));};
  const arm=()=>{clear();if(media.paused||media.ended)return;const remaining=end-media.currentTime;if(remaining<=.005){finish();return;}timer=setTimeout(arm,Math.max(5,remaining/(media.playbackRate||1)*1000));};
  media.addEventListener('play',()=>{finished=false;arm();});media.addEventListener('playing',arm);media.addEventListener('timeupdate',arm);media.addEventListener('ratechange',arm);media.addEventListener('pause',clear);media.addEventListener('ended',clear);media.addEventListener('seeking',()=>{if(media.currentTime<end-.005)finished=false;clear();});media.addEventListener('seeked',arm);return media;}
-root.GameSound={context,preload,clearEpisode,setMixSafety(enabled){safeMix=!!enabled;configureMix();},unlock(){const c=context();return c?c.resume():Promise.resolve();},create(src){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src):nativeAudio(src);},createVoice(src,options={}){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src,true,!!options.clean,options.end):boundedVoice(nativeAudio(src),options.end);}};
+root.GameSound={context,preload,clearEpisode,createStream,setMixSafety(enabled){safeMix=!!enabled;configureMix();},unlock(){const c=context();return c?c.resume():Promise.resolve();},create(src){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src):nativeAudio(src);},createVoice(src,options={}){return root.AudioContext||root.webkitAudioContext?new BufferedAudio(src,true,!!options.clean,options.end):boundedVoice(nativeAudio(src),options.end);}};
 })(window);
 

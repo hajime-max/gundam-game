@@ -4,9 +4,72 @@
 // Cut points in frames: 120, 696, 3879. Keep gawStart for the late developer route.
 const KAI_INTRO=5,GARMA_CHAR=24,WHITE_BASE=132.625,GAW_BRIDGE=37;
 const BUBBLE_START=KAI_INTRO+GARMA_CHAR,GAW_START=BUBBLE_START+WHITE_BASE,DURATION=GAW_START+GAW_BRIDGE;
-const SOURCE='game-assets/video/stage9-defense-dialogue.mp4?v=467';
-const JUMP_SOURCE='game-assets/video/stage9-garma-jump.mp4?v=467',JUMP_DURATION=14;
+const SOURCE='game-assets/video/stage9-defense-dialogue.mp4?v=473';
+const JUMP_SOURCE='game-assets/video/stage9-garma-jump-v471.mp4?v=473',JUMP_DURATION=14.75;
 root.StageNineDialogue={jumpSource:JUMP_SOURCE,jumpDuration:JUMP_DURATION,introDuration:KAI_INTRO,bubbleStart:BUBBLE_START,gawStart:GAW_START,duration:DURATION,source:SOURCE,width:768,height:432};
+// The radio and kill calls have independent playheads. Only the cue ID and
+// position go into a save. An unavailable sound must never lock the sixth hit.
+const radioLengths={'001':2.82,'004':25.4851,'018':7.12,'022':11.415,'030':1.22,'031':1.63,'033':7.35,'036':31.56};
+root.createStageNineComms=function(isMuted){
+ const clips=new Map();
+ let current=null,media=null,attempt=null,stalled=0,retry=0;
+ function clip(id){
+  if(!radioLengths[id])return null;
+  if(!clips.has(id)){
+   const url='game-assets/audio/stage9-radio-'+id+'.wav?v=473';
+   const voice=root.GameSound?.createVoice(url,{clean:true})||(root.Audio?new root.Audio(url):null);
+   if(voice){voice.preload='none';clips.set(id,voice);}
+  }
+  return clips.get(id);
+ }
+ function pause(){
+  attempt=null;
+  if(!media)return;
+  if(current&&!media.paused)current.position=Math.max(current.position,media.currentTime||0);
+  media.pause();media=null;
+ }
+ function close(){pause();current=null;stalled=retry=0;}
+ function start(){
+  const sound=media,token=attempt={};
+  const failed=()=>{if(attempt===token){attempt=null;retry=.55;}};
+  try{
+   if(sound.error&&sound.readyState!==undefined)sound.load();
+   sound.currentTime=current.position;
+   sound.muted=false;
+   Promise.resolve(sound.play()).then(()=>{
+    if(attempt===token)attempt=null;
+    else if(sound!==media)sound.pause();
+   },failed);
+  }catch{failed();}
+ }
+ function tick(cue,dt,duck){
+  if(current!==cue){close();current=cue;}
+  const duration=radioLengths[cue.id];
+  if(!duration){close();return true;}
+  if(isMuted()||stalled>=10){
+   pause();cue.position+=dt;
+   if(isMuted())stalled=0;
+  }else{
+   if(!media){
+    media=clip(cue.id);
+    if(media){media.pause();try{media.currentTime=cue.position;}catch{}}
+   }
+   const prev=cue.position;
+   if(media){
+    media.volume=duck?.26:.97;
+    if(media.ended&&!attempt&&media.currentTime>=duration-.04)cue.position=duration;
+    if(!media.paused)cue.position=Math.max(prev,media.currentTime||0);
+    retry=Math.max(0,retry-dt);
+    if(media.paused&&!attempt&&retry===0&&cue.position<duration-.005)start();
+   }
+   stalled=cue.position>prev?0:stalled+dt;
+  }
+  if(cue.position<duration-.005)return false;
+  close();return true;
+ }
+ return {clip,pause,close,tick,gesture(){if(current&&media&&media.paused&&!attempt&&!isMuted())start();},
+  get audible(){return !!(media&&!media.paused&&!media.ended);}};
+};
 root.createStageNineDialogue=function(api){
  const {ctx,W,H}=api;
  let jumpClip=false;
