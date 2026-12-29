@@ -56,3 +56,6 @@ Object.assign(window.GameSpriteMetadata.singles,{"assets/stage8-emergency-backgr
 
 // Episode 9 and shared ground art: precomputed mobile-safe bounds.
 Object.assign(window.GameSpriteMetadata.singles,{"assets/sd-medea-left-v1.png":{"sx":20,"sy":74,"sw":1691,"sh":772},"assets/sd-dopp-garma-red-anime-v4.png":{"sx":76,"sy":67,"sw":1425,"sh":888},"game-assets/guncannon/actions.png":{"sx":32,"sy":117,"sw":1464,"sh":797},"assets/sd-magella-attack-side.png":{"sx":47,"sy":61,"sw":1620,"sh":783},"assets/sd-magella-top-flight-side.png":{"sx":57,"sy":99,"sw":2043,"sh":490},"assets/sd-gundam-stage6-walk-8frames.png":{"sx":144,"sy":109,"sw":1458,"sh":683},"assets/sd-gundam-stage6-vernier-8frames.png":{"sx":106,"sy":90,"sw":1503,"sh":724},"assets/sd-gundam-stage6-rifle-shield-walk-8frames.png":{"sx":145,"sy":108,"sw":1514,"sh":685},"assets/sd-gundam-stage6-rifle-shield-vernier-8frames.png":{"sx":106,"sy":90,"sw":1559,"sh":728},"game-assets/backgrounds/stage6/cloud-bank-foreground.png":{"sx":193,"sy":131,"sw":1729,"sh":450},"game-assets/backgrounds/stage6/trapezoid-rocks-atlas.png":{"sx":51,"sy":221,"sw":1466,"sh":608}});
+
+// The Earth texture is 1672 x 941. Keep the same horizon on every device.
+window.GameSpriteMetadata.singles['assets/earth-lower-screen-horizon-v2.png']={sx:0,sy:405,sw:1672,sh:536};

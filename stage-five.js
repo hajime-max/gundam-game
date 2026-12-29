@@ -26,6 +26,7 @@ root.StageFiveArt={
 root.createStageFive=function(api){
  const {W,H,ctx,images,sprite}=api;
  const HOT_ZONE_HEIGHT=125;
+ const EARTH_RISE_SECONDS=12,EARTH_VOICE_START=4;
  const DESCENT_SECONDS=30,COOLING_SECONDS=6,COOLING_START=15,COOLING_TRANSITION=15,COOLING_VOICE_CUE=11;
  const bodyFrames={
  suitRecover:[[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253],[223.5,171,253]],
@@ -322,9 +323,9 @@ root.createStageFive=function(api){
     completed=true;api.fail?.('着艦位置を外しました。');return;
    }
    }else if(phase==='finish'){
-   if(age>=4&&!earthCue.started){earthCue.started=true;api.storyVoice?.('stage5EarthDescent');}
+   if(age>=EARTH_VOICE_START&&!earthCue.started){earthCue.started=true;api.storyVoice?.('stage5EarthDescent');}
    if(earthCue.started&&!earthCue.done)earthCue.done=api.storyFinished?api.storyFinished(earthCue,'stage5EarthDescent',dt):age>=25.45;
-   if(earthCue.done)finishFade+=dt;
+   if(earthCue.done&&earthClock()>=EARTH_RISE_SECONDS)finishFade+=dt;
    if(finishFade>=4){completed=true;api.score(3000);api.complete();}
   }
  }
@@ -434,7 +435,7 @@ root.createStageFive=function(api){
  function atlas(name,index,x,y,width,angle=0,alpha=1){
   const a=images['stage5_'+name];if(!a)return;
   // Remove faint alpha noise in atlas padding without changing sprite dimensions.
-  if(!a.cleanAtlas&&typeof document!=='undefined'){const c=document.createElement('canvas');c.width=a.im.width;c.height=a.im.height;c.src=a.im.src;const g=c.getContext('2d'),data=(g.drawImage(a.im,0,0),g.getImageData(0,0,c.width,c.height));for(let i=3;i<data.data.length;i+=4){const v=data.data[i];if(v<=12)data.data[i]=0;else if(v<32)data.data[i]=Math.round(v*(v-12)/20);}g.putImageData(data,0,0);a.cleanAtlas=c;}
+  if(name!=='earth'&&!a.cleanAtlas&&typeof document!=='undefined'){const c=document.createElement('canvas');c.width=a.im.width;c.height=a.im.height;c.src=a.im.src;const g=c.getContext('2d'),data=(g.drawImage(a.im,0,0),g.getImageData(0,0,c.width,c.height));for(let i=3;i<data.data.length;i+=4){const v=data.data[i];if(v<=12)data.data[i]=0;else if(v<32)data.data[i]=Math.round(v*(v-12)/20);}g.putImageData(data,0,0);a.cleanAtlas=c;}
   const [,columns,rows]=root.StageFiveArt[name];
   const sheet=columns*rows>1,sw=sheet?a.im.width/columns:a.sw,sh=sheet?a.im.height/rows:a.sh;
   const sx=sheet?Math.floor(index%columns)*sw:a.sx,sy=sheet?Math.floor(index/columns)*sh:a.sy;
@@ -610,7 +611,25 @@ root.createStageFive=function(api){
   if(coolAlpha>0)drawRegisteredSuit('coolingNew',Math.min(11,Math.floor(progress*12)),p.x,p.y,height,angle,alpha*coolAlpha*(1-normalMix));
   return true;
  }
- function earthPose(){const a=images.stage5_earth,w=W*1.12,h=a?w*a.sh/a.sw:w*941/1672,t=clamp(age/12,0,1),k=t*t*(3-2*t),top=H+8+(H*.4-H-8)*k;return {x:W/2,y:top+h/2,w,h,top};}
+ // At low frame rates the capped simulation step can lag behind the voice.
+ // Keep the rise in sync without waiting for audio when muted or unavailable.
+ function earthClock(){
+  const voiceTime=earthCue.started?EARTH_VOICE_START+(earthCue.voiceCue?.position||0):0;
+  return Math.max(age,voiceTime);
+ }
+ function earthPose(){
+  const a=images.stage5_earth,w=W*1.12,h=a?w*a.sh/a.sw:w*536/1672;
+  const t=clamp(earthClock()/EARTH_RISE_SECONDS,0,1),k=t*t*(3-2*t);
+  // The premeasured sprite begins at the horizon, below the transparent sky.
+  const top=(H+8)*(1-k)+H*.4*k;
+  return {x:W/2,y:top+h/2,w,h,top};
+ }
+ function startEarthForTest(){
+  skyAge=52;
+  const p=api.player(),target=landingTarget();
+  p.x=target.x;p.y=target.y;
+  api.stopTarget(p);enter('finish');
+ }
  function landingShipPose(){
   if(phase==='blueSky'){const t=clamp(age/12,0,1),k=t*t*(3-2*t);return {x:skyShipStart.x+(W*.68-skyShipStart.x)*k,y:skyShipStart.y+(H*.82+35*350/540-skyShipStart.y)*k,w:350};}
   if(phase==='finish'){const t=clamp(age/4,0,1),k=t*t*(3-2*t),drift=Math.max(0,(age-4)/17.45);return {x:W*.68+(W*.58-W*.68)*k+W*.07*drift,y:landingDeckY+35*350/540+(H*.4-landingDeckY-35*350/540)*k+H*.25*drift,w:Math.max(120,350-90*k-95*drift)};}
@@ -643,7 +662,7 @@ root.createStageFive=function(api){
   if(phase==='finish'){ctx.fillStyle='rgba(0,0,0,'+clamp(finishFade/4,0,1)+')';ctx.fillRect(0,0,W,H);}ctx.restore();
  }
  reset();
- return {get horizontalOnly(){return phase==='landing';},reset,hitCapsuleBullet,advanceArrival,finishLaunch:()=>{arrivalClock=0;},update,updateEnemy,filterDamage,onKilled,intercept,drawBackdrop,drawEnemy,drawPlayer,drawOverlay,entryMotion,applyGravity,
+ return {startEarthForTest,get horizontalOnly(){return phase==='landing';},reset,hitCapsuleBullet,advanceArrival,finishLaunch:()=>{arrivalClock=0;},update,updateEnemy,filterDamage,onKilled,intercept,drawBackdrop,drawEnemy,drawPlayer,drawOverlay,entryMotion,applyGravity,
   saveState,loadState,
   get playerHidden(){return phase==='finish';},
   get weaponBlocked(){return ['retreat','blueSky','landing','finish'].includes(phase);},

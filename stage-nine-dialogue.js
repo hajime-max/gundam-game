@@ -4,8 +4,8 @@
 // Cut points in frames: 120, 696, 3879. Keep gawStart for the late developer route.
 const KAI_INTRO=5,GARMA_CHAR=24,WHITE_BASE=132.625,GAW_BRIDGE=37;
 const BUBBLE_START=KAI_INTRO+GARMA_CHAR,GAW_START=BUBBLE_START+WHITE_BASE,DURATION=GAW_START+GAW_BRIDGE;
-const SOURCE='game-assets/video/stage9-defense-dialogue.mp4?v=473';
-const JUMP_SOURCE='game-assets/video/stage9-garma-jump-v471.mp4?v=473',JUMP_DURATION=14.75;
+const SOURCE='game-assets/video/stage9-defense-dialogue.mp4?v=475';
+const JUMP_SOURCE='game-assets/video/stage9-garma-jump-v471.mp4?v=475',JUMP_DURATION=14.75;
 root.StageNineDialogue={jumpSource:JUMP_SOURCE,jumpDuration:JUMP_DURATION,introDuration:KAI_INTRO,bubbleStart:BUBBLE_START,gawStart:GAW_START,duration:DURATION,source:SOURCE,width:768,height:432};
 // The radio and kill calls have independent playheads. Only the cue ID and
 // position go into a save. An unavailable sound must never lock the sixth hit.
@@ -16,7 +16,7 @@ root.createStageNineComms=function(isMuted){
  function clip(id){
   if(!radioLengths[id])return null;
   if(!clips.has(id)){
-   const url='game-assets/audio/stage9-radio-'+id+'.wav?v=473';
+   const url='game-assets/audio/stage9-radio-'+id+'.wav?v=475';
    const voice=root.GameSound?.createVoice(url,{clean:true})||(root.Audio?new root.Audio(url):null);
    if(voice){voice.preload='none';clips.set(id,voice);}
   }
@@ -73,6 +73,27 @@ root.createStageNineComms=function(isMuted){
 root.createStageNineDialogue=function(api){
  const {ctx,W,H}=api;
  let jumpClip=false;
+ // On iOS an audible video started by the landing timer can stay on frame
+ // zero until another gesture. Use the already unlocked dialogue bus instead.
+ // These are all 18 distinct poses from the 354 frames of the v471 clip.
+ const jumpFrames=[0,23,45,64,90,117,124,132,148,164,184,191,192,205,222,225,279,326];
+ const appleTouch=/iPhone|iPod|iPad/.test(root.navigator?.userAgent||'')||
+  (root.navigator?.platform==='MacIntel'&&root.navigator.maxTouchPoints>1);
+ let warmJump=null,jumpSheet=null;
+ function prepareJump(){
+  if(warmJump||!appleTouch||!root.Image||!root.GameSound?.createVoice||!root.GameSound.preload)return;
+  const sheet=new root.Image();
+  // This WAV already ends on the last sample. Let its natural end unlock B.
+  const voice=root.GameSound.createVoice('game-assets/audio/stage9-garma-jump-v474.wav?v=475',{clean:true});
+  const job=warmJump={sheet,voice,state:'loading'};
+  const imageReady=new Promise((resolve,reject)=>{
+   sheet.onload=resolve;sheet.onerror=reject;
+   sheet.src='game-assets/video/stage9-garma-jump-v474.webp?v=475';
+  });
+  Promise.all([imageReady,root.GameSound.preload(voice)]).then(()=>{
+   job.state=sheet.naturalWidth===2304&&sheet.naturalHeight===648&&voice.duration>=JUMP_DURATION-.001?'ready':'failed';
+  },()=>{job.state='failed';});
+ }
  const source=()=>jumpClip?JUMP_SOURCE:SOURCE;
  let record=null,video=null,wanted=false,muted=false,status='idle',epoch=0,attempt=0,inFlight=false;
  let pendingSeek=false,lastAt=0,lastProgress=0,retries=0,retryTimer=null,reloading=false,bounds=null,seekTimer=null,seekAttempts=0,seekTarget=0;
@@ -80,10 +101,16 @@ root.createStageNineDialogue=function(api){
  const finite=v=>Number.isFinite(v)?v:0;
  function position(){return Math.max(0,finite(video?.currentTime));}
  function capture(){if(record&&video&&!pendingSeek){if(Number.isFinite(video.duration)&&video.duration>0)record.duration=video.duration;record.position=Math.min(record.duration||DURATION,Math.max(record.position||0,position()));}}
- function finish(){if(!record)return;capture();record.done=true;record.started=true;bounds=null;status='finished';inFlight=false;video?.pause();}
+ function finish(){
+  if(!record)return;
+  capture();record.done=true;record.started=true;bounds=null;status='finished';inFlight=false;video?.pause();
+  if(jumpSheet){record.position=record.duration;video=null;jumpSheet=null;}
+ }
  function pause(){wanted=false;capture();inFlight=false;attempt++;video?.pause();if(record&&!record.done)status='paused';}
  function close(){
   wanted=false;epoch++;attempt++;inFlight=false;clearTimeout(retryTimer);retryTimer=null;clearTimeout(seekTimer);seekTimer=null;seekAttempts=0;
+  warmJump=null;
+  if(jumpSheet){video.pause();video=null;jumpSheet=null;}
   if(video){const old=video;video=null;old.onloadedmetadata=old.oncanplay=old.onseeked=old.onplaying=old.onpause=old.onended=old.onerror=null;old.pause();old.removeAttribute('src');try{old.load();}catch{}old.remove?.();}
   jumpClip=false;record=null;status='idle';bounds=null;retries=0;pendingSeek=false;reloading=false;
  }
@@ -108,17 +135,38 @@ root.createStageNineDialogue=function(api){
   if(!video.paused&&!video.ended)return;
   seek();if(status==='stalled')return;video.muted=muted;video.volume=1;
   const current=video,id=++attempt,run=epoch;inFlight=true;
-  const fail=()=>{if(run!==epoch||current!==video||id!==attempt)return;inFlight=false;status=video.error?'error':'blocked';};
+  const fail=()=>{if(run!==epoch||current!==video||id!==attempt)return;inFlight=false;if(jumpSheet){useOriginalClip();return;}status=video.error?'error':'blocked';};
   try{Promise.resolve(current.play()).then(()=>{if(run!==epoch||current!==video){current.pause();return;}if(!wanted){current.pause();return;}if(id!==attempt)return;inFlight=false;status='playing';record.started=true;lastAt=position();lastProgress=clock();}).catch(fail);}catch{fail();}
+ }
+ function useOriginalClip(){
+  // Preserve the saved position if Web Audio cannot start or is interrupted.
+  capture();attempt++;inFlight=false;video.pause();video=null;jumpSheet=null;
+  ensure();if(wanted)play();
  }
  function reload(){
   clearTimeout(retryTimer);retryTimer=null;
   if(!video||!record||record.done)return;
+  if(jumpSheet){useOriginalClip();return;}
   capture();clearTimeout(seekTimer);seekTimer=null;seekAttempts=0;reloading=true;attempt++;inFlight=false;pendingSeek=(record.position||0)>0;status='loading';
   video.pause();video.src=source()+'&retry='+(++retries);video.load();reloading=false;lastProgress=clock();if(wanted)play();
  }
  function ensure(){
   if(video||!record||record.done||!root.document)return;
+  if(jumpClip&&warmJump){
+   // A direct test or a mid-scene save may have no catapult preload time.
+   // Give the downloads a short grace period, then fall back to the MP4.
+   const job=warmJump;
+   if(job.state==='loading'&&(!wanted||clock()<(job.deadline??=clock()+900)))return;
+   warmJump=null;
+   if(job.state==='ready'&&Number.isFinite(job.voice.duration)){
+    // Share the pause, mute, seek, save and completion logic with the
+    // native player. Only the image source differs for this one cut-in.
+    jumpSheet=job.sheet;video=job.voice;
+    video.currentTime=record.position;video.muted=muted;
+    status='loading';lastAt=record.position;lastProgress=clock();
+    return;
+   }
+  }
   const run=epoch;
   video=root.document.createElement('video');video.dataset.battleDialogue='stage9';video.id='stage9-dialogue-video';
   video.preload='auto';video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
@@ -138,12 +186,14 @@ root.createStageNineDialogue=function(api){
  }
  function bind(saved,part='defense'){
   if(record===saved)return;
+  const prepared=part==='jump'?warmJump:null;
   close();record=saved;
   if(!record)return;
   jumpClip=part==='jump';
   if(jumpClip){
    record.position=Math.max(0,Math.min(JUMP_DURATION,finite(record.position)));
    record.duration=JUMP_DURATION;
+   if(!record.done){warmJump=prepared;prepareJump();}
    record.done=!!record.done;record.started=!!record.started;ensure();
    return;
   }
@@ -170,7 +220,9 @@ root.createStageNineDialogue=function(api){
   if(!running||root.document?.hidden){if(wanted||video&&!video.paused)pause();return;}
   const resuming=!wanted;wanted=true;ensure();if(!video)return;video.muted=muted;
   capture();const at=position(),now=clock();
+  if(resuming){lastAt=at;lastProgress=now;}
   if(at>lastAt+.025){lastAt=at;lastProgress=now;}
+  else if(jumpSheet&&now-lastProgress>1600){useOriginalClip();return;}
   else if((status==='loading'||status==='playing'&&!video.paused)&&!video.ended&&now-lastProgress>12000){status='stalled';attempt++;inFlight=false;video.pause();status='stalled';}
   if(resuming||status==='loading')play();
  }
@@ -217,7 +269,13 @@ root.createStageNineDialogue=function(api){
   bounds={...m,x,y:0,w,h,shape:'triangle'};
   ctx.save();ctx.resetTransform?.();
   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(W,0);ctx.lineTo(W,h);ctx.closePath();ctx.clip();
-  if(!pendingSeek&&video?.readyState>=2){
+  if(jumpSheet){
+   const frame=Math.floor(record.position*24);
+   let i=jumpFrames.length-1;
+   while(i>0&&jumpFrames[i]>frame)i--;
+   ctx.imageSmoothingEnabled=true;
+   ctx.drawImage(jumpSheet,(i%6)*384,Math.floor(i/6)*216,384,216,x,0,w,h);
+  }else if(!pendingSeek&&video?.readyState>=2){
    ctx.imageSmoothingEnabled=true;
    try{ctx.drawImage(video,x,0,w,h);}catch{}
   }else{ctx.fillStyle='#091a26';ctx.fillRect(x,0,w,h);}
@@ -254,7 +312,7 @@ root.createStageNineDialogue=function(api){
   ctx.restore();drawStatus(x,y+insetY+ih-27,w);
   ctx.restore();
  }
- return {bind,close,pause,sync,gesture,draw,showingGaw,
+ return {bind,close,pause,sync,gesture,draw,showingGaw,prepareJump,
   get audible(){return !!(wanted&&!muted&&video&&!video.paused&&!video.ended&&record&&!record.done);},
   snapshot:()=>({status,wanted,audible:!!(wanted&&!muted&&video&&!video.paused&&!video.ended),position:record?.position||0,duration:record?.duration||DURATION,done:!!record?.done,bounds:bounds?{...bounds}:null})};
 };

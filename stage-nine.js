@@ -65,9 +65,10 @@ root.createStageNine=function(api){
   api.clearInput();api.resetTrail();
  }
  function startIntercept(leader=false){
-  api.radio?.close();
+  // bind() carries the prepared cut-in across the launch animation.
+  if(leader)api.radio?.close();
   s.phase='counter';s.t=0;
-  // Preload on touchdown. The media ended event, not elapsed game time, unlocks B.
+  // Actual media completion, not elapsed game time, unlocks B.
   s.jumpDialogue=null;s.jumpPulse=0;
   if(!leader&&api.radio){
    s.jumpDialogue={position:0,duration:root.StageNineDialogue.jumpDuration,started:false,done:false};
@@ -161,6 +162,7 @@ root.createStageNine=function(api){
   s.deck={lip:-50,y:278,release:null};
   p.x=s.deck.lip-35;p.y=s.deck.y-art.suitHeight/2;
   api.prepareDeckVoice();
+  api.radio?.prepareJump?.();
  }
  function launch(dt){
   const p=api.player(),deck=s.deck;
@@ -438,6 +440,7 @@ root.createStageNine=function(api){
    if(s.phase==='swap'){
     api.clearFront();
     if(!s.deck){s.t=0;s.outgoing=[];s.departure={x:s.cannon.x,y:s.cannon.y};prepareDeck();}
+    else api.radio?.prepareJump?.();
    }
    if(s.phase==='escape'){
     s.flying=s.falling=false;
