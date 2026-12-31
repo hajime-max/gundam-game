@@ -1,9 +1,11 @@
 // One IDB record per run. The object graph includes enemy references, Sets and cyclic formations.
 (function(root){
 'use strict';
+const invite=root.InvitePlay;
+const dbName=invite?'colony-front-runs:invite:'+invite.key:'colony-front-runs';
 function database(){
  return new Promise((resolve,reject)=>{
-  const request=root.indexedDB.open('colony-front-runs',1);
+  const request=root.indexedDB.open(dbName,1);
   request.onupgradeneeded=()=>request.result.createObjectStore('runs');
   request.onerror=()=>reject(request.error);
   request.onblocked=()=>reject(new Error('Save database is busy'));
@@ -22,7 +24,8 @@ async function transact(mode,action){
  }finally{db.close()}
 }
 function valid(s){
- return s?.format===1&&Number.isInteger(s.stageNumber)&&s.stageNumber>=1&&s.stageNumber<=9&&
+ if(invite&&(s?.developerConfig||s?.training||(invite.once&&!s?.saveKey)))return false;
+ return s?.format===1&&Number.isInteger(s.stageNumber)&&s.stageNumber>=1&&s.stageNumber<=10&&
   Number.isFinite(s.time)&&Number.isFinite(s.player?.x)&&Number.isFinite(s.player?.y)&&s.custom&&s.audio&&
   Array.isArray(s.enemies)&&Array.isArray(s.shots)&&Array.isArray(s.bullets);
 }

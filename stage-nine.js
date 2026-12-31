@@ -3,6 +3,7 @@
 // Stage 9 has one continuous battlefield and two different player machines.
 // All clocks, positions and pending shells live in the run-store snapshot.
 root.createStageNine=function(api){
+ const farewell=root.createStageNineFarewell(api);
  const art=root.createNineArt(api),combat=root.createNineCombat(api,art.muzzleOffsets,art.carrierPose);
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
@@ -16,6 +17,7 @@ root.createStageNine=function(api){
  function jumpPlaying(){return s.phase==='counter'&&s.jumpDialogue&&!s.jumpDialogue.done&&s.t>=JUMP_DELAY;}
  let s;
  function reset(){
+  farewell.close();
   api.radio?.close();api.comms?.close();
   s={phase:'defense',t:0,age:0,top:396,bottom:635,camera:0,scroll:0,walk:0,moving:false,
    tank:{x:92,y:514},cannon:{x:168,y:430},shells:[],cooldown:0,retreat:null,garmaGone:false,
@@ -47,6 +49,9 @@ root.createStageNine=function(api){
   s.cannon.y=s.top+32;
   p.hp=100;p.inv=part==='defense'?0:2;p.melee=null;p.backBoost=0;
   place(p,240,s.top+(s.bottom-s.top)*.54);
+  if(part==='ending'){
+   beginFarewell();return;
+  }
   if(part==='defense'||part==='catapult'){
    if(part==='defense'){api.radio?.bind(s.dialogue);api.prepareDeckVoice();}
    s.stowed=Object.fromEntries(gear.map(k=>[k,p[k]]));
@@ -224,6 +229,7 @@ root.createStageNine=function(api){
   }
  }
  function beginLanding(){
+  farewell.prepare();
   s.phase='ending';s.t=0;s.camera=0;
   s.flying=false;s.falling=false;s.moving=false;
   clearActions();api.ceaseFire();api.clearDrops();
@@ -235,16 +241,32 @@ root.createStageNine=function(api){
   const p=api.player(),u=clamp(s.t/4.6,0,1);
   p.x=api.W*blend(.27,.42,1-(1-u)**2);
   p.y=blend(api.H*.282,Math.min(api.H*.743,s.bottom-14),ease((s.t-.72)/3.88));
-  if(s.t>=fadeAt()+2&&!s.done){s.done=true;api.complete();}
+  if(s.t>=fadeAt()+2&&!s.done)beginFarewell();
+ }
+ function beginFarewell(){
+  api.radio?.close();api.comms?.close();
+  api.clearFront();api.clearDrops();clearActions();
+  s.phase='farewell';s.t=0;s.camera=0;
+  s.farewell={position:0,pressedAt:null,done:false};
+  farewell.prepare();
  }
  function update(dt){
   floor();
   s.t+=dt;
+  if(s.phase==='farewell'){
+   if(!s.done&&farewell.tick(s.farewell,dt)){
+    s.done=true;
+    farewell.close();
+    api.complete();
+   }
+   return;
+  }
   if(s.phase==='escape'&&s.retreat?.chasing&&api.player().dying>0){api.comms?.pause();return;}
   airTalk(dt);
   if(s.phase==='ending'){land();return;}
   if(s.phase==='escape'){chase(dt);return;}
   if(s.retreat&&!api.player().dying){
+   farewell.prepare();
    s.phase='escape';s.t=0;s.flying=s.falling=false;
    s.shells=[];s.rings=[];queueLine('036');
    clearActions();api.ceaseFire();return;
@@ -363,7 +385,11 @@ root.createStageNine=function(api){
   get jumpReady(){return jumpReady();},
   get jumpHighlight(){return jumpReady()&&s.jumpPulse>0;},
   get chasing(){return s.phase==='escape'&&!!s.retreat?.chasing;},
-  get locked(){return s.phase==='swap'||s.phase==='escape'&&!s.retreat?.chasing||s.phase==='ending';},
+  get locked(){return s.phase==='swap'||s.phase==='escape'&&!s.retreat?.chasing||s.phase==='ending'||s.phase==='farewell';},
+  get farewellActive(){return s.phase==='farewell';},
+  drawFarewell:()=>farewell.draw(s.farewell),
+  salute:event=>farewell.input(s.farewell,event),
+  pauseFarewell:()=>farewell.pause(),
   get airborne(){return s.phase==='counter'&&!s.retreat&&(s.flying||s.falling)&&api.player().y<s.top;},
   get camera(){return s.camera;},
   get supplyY(){return s.top+(s.bottom-s.top)*.45;},
@@ -378,20 +404,22 @@ root.createStageNine=function(api){
    return s.phase==='escape'?1-ease(s.t/1.15):s.phase==='ending'?1-ease(s.t/1.4):1;},
   get sortie(){return s.phase!=='defense';},
   get musicGain(){
+   if(s.phase==='farewell')return 0;
    if(s.phase==='defense')return api.radio?.audible?.18:1;
    return s.phase==='ending'?1-ease((s.t-fadeAt())/2):1;
   },
   get falling(){return s.falling;},
   get cooldown(){return s.cooldown;},
   get bonus(){return 3000+(s.defenseLosses===0?1000:0);},
-  get zone(){return s.phase==='defense'?'ガンキャノン / 防衛 '+Math.max(0,Math.ceil((s.dialogue?.duration||DEFENSE)-(api.radio?s.dialogue?.position||0:s.t)))+'秒':s.phase==='swap'?'ガンダム出撃':s.phase==='ending'?'ミデアと合流':s.phase==='escape'?(s.retreat?.chasing?'ガルマ機 追撃':'ガルマ機 離脱'):s.commandStart!=null?'ガルマ専用ドップ':'ドップ撃墜 '+s.kills+' / 7';},
-  get progress(){return s.phase==='ending'?1:s.phase==='escape'?.99:s.phase==='counter' ? .54+.055*s.kills+(s.commandStart!=null?.05:0):s.phase==='swap' ? .54:Math.min(.54,.54*(api.radio?s.dialogue?.position||0:s.t)/(s.dialogue?.duration||DEFENSE));},
+  get zone(){if(s.phase==='farewell')return 'ミデア補給隊';return s.phase==='defense'?'ガンキャノン / 防衛 '+Math.max(0,Math.ceil((s.dialogue?.duration||DEFENSE)-(api.radio?s.dialogue?.position||0:s.t)))+'秒':s.phase==='swap'?'ガンダム出撃':s.phase==='ending'?'ミデアと合流':s.phase==='escape'?(s.retreat?.chasing?'ガルマ機 追撃':'ガルマ機 離脱'):s.commandStart!=null?'ガルマ専用ドップ':'ドップ撃墜 '+s.kills+' / 7';},
+  get progress(){return s.phase==='ending'||s.phase==='farewell'?1:s.phase==='escape'?.99:s.phase==='counter' ? .54+.055*s.kills+(s.commandStart!=null?.05:0):s.phase==='swap' ? .54:Math.min(.54,.54*(api.radio?s.dialogue?.position||0:s.t)/(s.dialogue?.duration||DEFENSE));},
   drawBackdrop:()=>art.drawBackdrop(s),
   drawDialogue:()=>{
    if(s.phase==='defense')api.radio?.draw(art.carrierPose(s));
    else if(jumpPlaying())api.radio?.draw();
   },
   syncMedia(running,muted){
+   if(s.phase==='farewell')farewell.sync(running,muted);
    api.radio?.sync(!!(running&&(s.phase==='defense'||jumpPlaying())),muted);
    if(!running||muted)api.comms?.pause();
   },
@@ -402,8 +430,10 @@ root.createStageNine=function(api){
   drawOverlay:()=>art.drawOverlay(s),
   saveState:()=>s,
   loadState(saved){
+   farewell.close();
    api.comms?.close();
    s=saved;floor();s.camera=0;
+   if(s.phase==='farewell'||s.phase==='ending'||s.phase==='escape')farewell.prepare();
    if(s.phase==='defense'){s.dialogue??={position:Math.min(s.t,169.605),duration:169.625,started:s.t>0,done:false};api.radio?.bind(s.dialogue);}
    else if(s.phase==='counter'&&s.jumpDialogue&&!s.jumpDialogue.done)api.radio?.bind(s.jumpDialogue,'jump');
    else api.radio?.close(); // Earlier saves in flight must never be grounded or replay the order.

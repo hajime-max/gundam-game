@@ -3,7 +3,8 @@
 .workshop-shell .result-summary{background:#04101d;border-right:2px solid #28728b;padding:18px 22px}
 .workshop-shell .result-stage{font-size:clamp(22px,3.5vw,47px);letter-spacing:-1px;text-shadow:0 3px 5px #000,0 0 18px #76c6ff55;border-bottom:2px solid #e5c260;padding-bottom:7px;white-space:nowrap}
 .workshop-shell .result-stage em{color:#ffe891;text-shadow:0 0 14px #ffd75688}
-.workshop-shell .result-portrait{top:45px}.workshop-shell .result-portrait img{filter:brightness(1.08) contrast(1.04);left:-5px}
+/* Only the left half is artwork. Keep the sample STAGE 01 score on the right outside the live report. */
+.workshop-shell .result-portrait{top:45px}.workshop-shell .result-portrait img{filter:brightness(1.08) contrast(1.04);left:0;width:202%;object-position:left top}
 .workshop-shell .result-portrait:after{background:linear-gradient(0deg,#03101df5 0%,#03101dda 22%,transparent 75%)}
 .workshop-shell .result-portrait>span{display:none}
 .workshop-shell .result-score>strong{font-family:Impact,'Arial Narrow',sans-serif;font-size:clamp(38px,6vw,76px);letter-spacing:1px;line-height:1;color:#fff;text-shadow:0 3px 5px #000}

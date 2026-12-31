@@ -133,3 +133,7 @@ canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch
 .stage9-chase .mobile-actions,.stage9-chase .powerbar,.stage9-scene .mobile-actions,.stage9-scene .powerbar,.stage9-scene #player-hud{opacity:0;pointer-events:none;transition:opacity .4s}
 .stage9-scene .mobile-actions button,.stage9-chase .mobile-actions button{pointer-events:none}
 .stage8-scope .powerbar,.stage8-scope #player-hud,.stage8-sniper-result .mobile-actions,.stage8-sniper-result .topline{visibility:hidden}
+
+/* Keep the ending and its on-canvas salute target at the approved 16:9 aspect ratio. */
+.stage9-farewell #game{object-fit:contain;image-rendering:auto;background:#000}
+.stage9-farewell .topline,.stage9-farewell .progress{visibility:hidden}
