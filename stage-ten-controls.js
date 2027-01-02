@@ -13,12 +13,12 @@ root.createTenControls=function(api,actions){
  // the signal, ship controls and skip are local to this episode.
  const shared=[['KeyX','equip'],['KeyZ','shoot'],['KeyB','jump']].map(([key,action])=>
   [document.querySelector('.mobile-actions [data-key="'+key+'"]'),action]);
- const modes={dome:'skip',zaku:'equip shoot jump',discovery:'skip',turn:'jump',raid:'signal jump',salvo:'jump',rush:'lift',fall:'lift',blast:'lift',ending:''};
+ const modes={dome:'skip',zaku:'equip shoot jump',discovery:'skip',turn:'jump',raid:'signal jump',orders:'skip',salvo:'jump',betrayal:'skip',rush:'lift',fall:'lift',blast:'lift',aftermath:'skip',ending:''};
  const query=new URLSearchParams(location.search);
  if(query.get('stage10-test')==='1'){
   const nav=document.createElement('nav');nav.id='ten-tests';
   nav.setAttribute('aria-label','テスト開始地点');
-  for(const [id,label] of [['preview10','第10話予告'],['','最初から'],['zaku','ザク隊'],['upper','上の街区'],['passage','通り抜け'],['char','シャア参戦'],['discovery','ドーム発見'],['raid','囮作戦'],['salvo','一斉射撃'],['gaw','特攻'],['fall','爆風回避'],['preview11','第11話予告']]){
+  for(const [id,label] of [['preview10','第10話予告'],['','最初から'],['zaku','ザク隊'],['upper','上の街区'],['passage','通り抜け'],['char','シャア参戦'],['discovery','ドーム発見'],['raid','囮作戦'],['orders','号令から通し'],['salvo','一斉射撃'],['radio','シャア通信'],['gaw','特攻'],['fall','爆風回避'],['preview11','第11話予告']]){
    const a=document.createElement('a'),dest=new URLSearchParams(query);
    if(id)dest.set('route',id);else dest.delete('route');
    a.href='?'+dest;a.textContent=label;
@@ -32,8 +32,9 @@ root.createTenControls=function(api,actions){
   held.clear();
   bar.classList.remove('lifting');
  }
- function sync(phase){
+ function sync(phase,film=false){
   const next=api.active()?phase:'';
+  document.body.classList.toggle('ten-film',!!next&&film);
   if(next===current)return;
   current=next;
   const flags=document.body.classList;

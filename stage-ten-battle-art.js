@@ -1,10 +1,12 @@
 (function(root){
 'use strict';
+root.StageTenArt.charCover='assets/stage10-char-cover-v487.webp';
+root.StageTenArt.gawSmoke='assets/wreck-effects/smoke-black-12frames.png';
 const sat=x=>Math.min(1,Math.max(0,x));
 const mix=(a,b,t)=>a+(b-a)*t;
 function ease(v){v=sat(v);return v*v*(3-2*v);}
 root.createTenBattleArt=function(api){
- const {W,H,ctx:g,images,sprite,decoy,dome,hall,fx,ship,gaw,WB,COMM,COLLISION,DOME,flight,squad}=api;
+ const {W,H,ctx:g,images,sprite,decoy,dome,hall,fx,ship,gaw,WB,COMM,COLLISION,DOME,flight,squad,CUE}=api;
  const gold='#ffd474',blue='#76e9ff',red='#ff7c6d',white='#f1faff';
  function box(x,y,w,h,color){
   g.fillStyle=color;g.fillRect(x,y,w,h);
@@ -61,7 +63,7 @@ root.createTenBattleArt=function(api){
   g.save();g.translate(q.x,q.y);g.rotate(q.a);
   g.scale(Math.sign(q.face||1)*Math.max(.09,Math.abs(q.face)),1);
   sprite('stage6_gaw',0,0,q.w);g.restore();
-  if(s.phase==='fall')fx.burn(s.t,q.x,q.y,q.w,q.a);
+  if(s.phase==='fall'||s.film&&s.phase==='rush')fx.burn(s.film?s.screenTime-99:s.t,q.x,q.y,q.w,q.a);
   if(s.flash>0)glow(q.x-42,q.y-8,100*s.flash/.17,'#ffc93d');
   if(s.d.gawCharge>0&&['raid','salvo'].includes(s.phase))glow(q.x+q.w*.29,q.y+16,32*s.d.gawCharge,'#ff8134');
  }
@@ -169,6 +171,106 @@ root.createTenBattleArt=function(api){
   g.restore();
  }
  const apiStreet=root.TenStreets.top;
+ // The animation kit uses the same 276-unit standing pose as the battle.
+ // Keep the foot pin and the window in that space. Only the camera scrolls.
+ const coverScale=61/276;
+ let approach;
+ function planApproach({depart:start,buildings}){
+  const [a,b]=api.hops;
+  // Establish the foreground street at the cut, even if combat finished
+  // at the far left edge. Keep the dome and both facades fixed in the city.
+  const shift=Math.max(0,520-start.x),entry=start.x+shift;
+  const stop=418-540,last=stop+64,first=mix(entry,last,.46);
+  const cover=[
+   {x:first,foot:622,in:a.land+.25,out:5.50},
+   {x:last,foot:609,in:b.land+.25,out:12.08}
+  ];
+  // X is world distance; the third component is the ground under the feet.
+  // The run crosses in front of the side streets, then turns into each ruin.
+  const pin=6*coverScale,brake=376*coverScale;
+  const path=[
+   [0,entry,601],[a.launch,first+Math.min(270,(entry-first)*.63),642],
+   [a.land,first+94,627],[cover[0].in,first+brake,622],
+   [cover[0].out,first+pin,622],[6.05,first-79,635],
+   [b.launch,last+Math.min(269,(first-last)*.61),642],
+   [b.land,last+94,614],[cover[1].in,last+brake,609],
+   [cover[1].out,last+pin,609],[12.73,stop,609]
+  ];
+  const near=buildings.map(b=>({...b,x:b.x+shift,base:Math.min(590,b.base-46)}))
+   .filter(b=>cover.every(w=>Math.abs(b.x-w.x)>b.w*.39+48));
+  return {start,stop,cover,path,near};
+ }
+ // Retain the animator's braking curve and all intermediate joint poses.
+ // The first glance is brief; the second is held for the dome reveal.
+ function watch(w,t){
+  const elapsed=96*sat((t-w.in)/(w.out-w.in));
+  const f=32+Math.min(95,Math.floor(elapsed));
+  const p=sat(elapsed/20);
+  const dx=376-480*p-150*p*p+260*p*p*p;
+  return {x:w.x+dx*coverScale,y:w.foot-30,frame:f,wall:w};
+ }
+ function approachPose(route,t){
+  for(const w of route.cover)if(t>=w.in&&t<w.out)return watch(w,t);
+  const path=route.path;
+  let i=1;
+  while(i<path.length&&t>=path[i][0])i++;
+  const [from,left,foot]=path[i-1],[to,right,end]=path[i]||[from+1,left,foot];
+  const u=sat((t-from)/(to-from));
+  const running=right<left-1;
+  const y=mix(foot,end,ease(u))-30;
+  let pose=-1,lift=0;
+  for(const {launch,land,height} of api.hops){
+   if(t<launch-.10||t>=land+.31)continue;
+   if(t<launch)pose=6;
+   else if(t<land){
+    const p=(t-launch)/(land-launch);
+    lift=height*4*p*(1-p);
+    pose=p<.27?1:p<.68?0:2;
+   }else{
+    const after=t-land;
+    pose=after<.07?3:after<.15?4:after<.23?5:6;
+   }
+  }
+  return {x:mix(left,right,u),y,running,pose,lift};
+ }
+ function drawApproach(route,t,travel){
+  const body=approachPose(route,t),x=body.x+travel;
+  const sheet=images.stage10_charCover.im,k=coverScale;
+  for(const b of route.near){
+   const u=b.x+travel;
+   if(u> -b.w/2&&u<W+b.w/2)api.city.drawBlock(b,u,t);
+  }
+  for(const w of route.cover){
+   const center=w.x+travel;
+   if(center< -65||center>W+65)continue;
+   g.save();g.translate(center,w.foot);g.scale(k,k);g.translate(-266,-567);
+   g.fillStyle='#030718a8';g.beginPath();g.ellipse(260,615,275,38,0,0,2*Math.PI);g.fill();
+   box(97,340,285,87,'#030917');
+   g.restore();
+  }
+  if(body.wall){
+   const i=body.frame-32;
+   g.fillStyle='#010615b0';g.beginPath();g.ellipse(x,body.y+30,27,4,0,0,Math.PI*2);g.fill();
+   // Original 448 x 384 cell cropped at (42,28). Foot pin (253,348).
+   g.drawImage(sheet,i%12*166,Math.floor(i/12)*164,166,164,
+     x-211*k,body.y+30-320*k,332*k,328*k);
+  }else squad.runner(x,body.y,t,body.running,body.pose,body.lift);
+  for(const w of route.cover){
+   const center=w.x+travel;
+   if(center< -65||center>W+65)continue;
+   g.save();g.translate(center,w.foot);g.scale(k,k);g.translate(-266,-567);
+   const f=body.wall===w?body.frame:0;
+   const shine=ease((f-72)/10)*(1-ease((f-105)/5));
+   if(f)box(100,345,260,74,'rgba(4,12,33,'+(.88-.68*shine)+')');
+   g.drawImage(sheet,0,1312,266,333,0,0,532,665);
+   if(shine>0){
+    const eye=196-7*ease((f-72)/15)+14*ease((f-91)/7)-10*ease((f-99)/7);
+    g.globalCompositeOperation='lighter';g.globalAlpha=shine*.7;
+    glow(eye,381,35,'#ff277c');
+   }
+   g.restore();
+  }
+ }
  function scrollCity(s){
   const pan=s.scroll,cam=s.f.camera;
   const z=s.d.zoom,report=s.phase==='discovery';
@@ -246,18 +348,11 @@ root.createTenBattleArt=function(api){
   g.save();g.translate(W*(1-z),650*(1-z)+cam*z);g.scale(z,z);
   if(s.phase==='discovery'){
    const {t,q,travel}=s,focus=ease((t-10.45)/.95);
-   // Reverse the camera like episode 8. Every foundation keeps its world
-   // coordinate. Only the suit walks, using the regular ground sprite.
-   const start=q.depart,stopX=Math.min(418,start.x-51);
-   const x=mix(start.x,stopX,ease(t/11.15));
-   const y=mix(start.y,422,ease(t/1.15));
+   if(approach?.start!==q.depart)approach=planApproach(q);
+   const stopX=approach.stop+540;
    const scale=.64,center=Math.max(156,Math.min(178,stopX-216))+travel-540;
    g.save();g.translate(center-600*scale,424-636*scale);
    g.scale(scale,scale);dome(8.4,null,focus);g.restore();
-   for(const b of q.buildings){
-    const u=b.x+travel;
-    if(u<W+b.w/2)api.city.drawBlock(b,u,t);
-   }
    if(focus>0){
     const cx=center-107*scale,cy=424-178*scale;
     const w=79+22*(1-focus),h=35+15*(1-focus);
@@ -268,8 +363,7 @@ root.createTenBattleArt=function(api){
     }
     g.restore();
    }
-   squad.runner(x,y,t,t<11.1);
-   for(const b of q.buildings)if(root.TenStreets.inside(b,b.x+travel,{x,y}))api.city.drawWall(b,b.x+travel);
+   drawApproach(approach,t,travel);
   }else if(s.phase==='zaku'){
    squad.draw(s.q);
   }else if(s.phase==='turn'){
@@ -298,7 +392,7 @@ root.createTenBattleArt=function(api){
   fade(ease((t-23.84)/.16));
  }
  function city(s){
-  const field=s.phase==='raid'||s.phase==='salvo'||s.phase==='rush'&&s.t<1.65;
+  const field=s.phase==='raid'||s.phase==='salvo'||s.phase==='rush'&&!s.film&&s.t<1.65;
   if(field)scrollCity(s);
   if(!field||s.phase==='rush'){
    g.save();g.globalAlpha=field?ease((s.t-1)/.65):1;
@@ -306,23 +400,113 @@ root.createTenBattleArt=function(api){
    g.translate(-268,150);g.scale(.78,.78);dome(8.4,false);g.restore();
   }
  }
+ // The city preview uses the 17:35 frame origin. Keep the same escort
+ // passes, bank and impacts, with the game rendering every ship separately.
+ function cell(sheet,i,rows,x,y,w){
+  const im=sheet.im,sw=im.width/4,sh=im.height/rows,h=w*sh/sw;
+  g.drawImage(im,i%4*sw,Math.floor(i/4)*sh,sw,sh,x-w/2,y-h/2,w,h);
+ }
+ function hit(x,y,size,t){
+  if(t<0||t>=.9)return;
+  cell(images.stage5_lingeringBlast,Math.floor(t*13),3,x,y,size);
+ }
+ function smoke(t,x,y,w){
+  for(let i=0;i<5;i++){
+   const u=(t*.24+i/5)%1;
+   g.save();g.globalAlpha*=.7*Math.sin(u*Math.PI);
+   cell(images.stage10_gawSmoke,Math.floor(12*u),3,x+w*(.44*u+.13*Math.sin(i*9+t)),y-w*u,w*(.6+u));
+   g.restore();
+  }
+ }
+ function pursuit(s){
+  const t=s.screenTime-3,orders=s.phase==='orders',cue=(a,b)=>ease((t-a)/(b-a));
+  const track=98*cue(-3,32)+98*cue(49,112),approach=cue(0,41),bank=cue(93,95.75),aim=cue(118,144);
+  const x=287+309*approach+257*cue(91,106)+82*aim;
+  const y=148+109*approach+59*cue(91,106)+34*aim+(6*Math.sin(t*.91)+3*Math.sin(t*1.69))*(1-aim);
+  const w=137+81*approach+41*cue(91,106)+56*aim;
+  g.save();g.lineCap='round';
+  g.drawImage(api.city.plate('city'),-track*.43,-12,W+100,H+20);
+  g.save();g.translate(-235-track*.17,150);g.scale(.78,.78);dome(8.4,false);g.restore();
+  for(let i=0;i<5;i++){
+   const age=t-3.4*i-7,crash=t-57-2*i;
+   if(age<0||crash>1)continue;
+   const u=sat(age/41),dx=1180-548*u+111*Math.cos(t*.24+i)+i*61,dy=367+35*Math.sin(i*33+t*.73)+16*i;
+   if(crash>=0){hit(dx,dy,90,crash);continue;}
+   g.save();g.translate(dx,dy);g.rotate(-.19*Math.sin(t+i));g.globalAlpha=ease(age/3);
+   sprite('stage6_dopp',0,0,34+22*u);g.restore();
+  }
+  const a=.03*Math.sin(t*.84)*(1-aim);
+  if(bank>0&&bank<1)cell(images.stage6_gawRetreat,Math.min(7,Math.floor((t-93)*8/2.75)),2,x,y,w*1.12);
+  else carrier(s,{x,y,w,a,face:bank?1:-1});
+  if(t>96)fx.burn(t-96,x,y,w,a);
+  if(t>47&&t<70)smoke(t,x-44,y-10,71);
+  if(t>91){
+   // A surviving concrete slab below the boots pins the lookout to the
+   // near facade, rather than to the distant silhouette in the sky plate.
+   g.save();g.globalAlpha=cue(91,96)*(1-cue(132,141));
+   const roof=1018+45*(1-cue(93,105));
+   api.city.drawBlock({art:3,base:725,w:172,h:175,hp:1},roof,t);
+   box(roof-73,547,144,13,'#0a1227');box(roof-73,547,144,3,'#46516f');
+   for(let i=0;i<6;i++)box(roof-72+23*i,552,17,3,'#1d2743');
+   g.globalAlpha*=cue(93,99)*(1-cue(123,133));squad.runner(roof,517,t,false,6);g.restore();
+  }
+  // Deploy the support team. These flashes are scenery during the
+  // transmission only. The real salvo and collision use live projectiles.
+  const deploy=cue(8,28);
+  g.save();g.translate(-310*(1-deploy),0);
+  allies({...s,phase:'salvo',t:1});g.restore();
+  if(!orders&&(t<70||t>91.9&&t<102.15||t>133.6&&t<137.2||t>143)){
+   for(let i=0;i<3;i++){
+    const u=((t-i*.11)/.685)%1;
+    const X=[250,82,209][i],Y=[392,508,516][i],tx=x+43*Math.sin(t*5+i),ty=y+19*Math.cos(i+t*2.1);
+    const b=sat(u/.57),e=sat((u-.25)/.57);
+    if(u<.82)for(const width of [i?6:10,2])line(mix(X,tx,e),mix(Y,ty,e),mix(X,tx,b),mix(Y,ty,b),width===2?'#fffde7':i?'#ffba4baa':'#ff3374c0',width);
+    if(u<.2)glow(X,Y,33*(1-u*5),'#ffe59e');
+    if(u>.57&&!i)hit(tx,ty,83,(u-.57)*1.7);
+   }
+  }
+  g.restore();
+  if(orders){
+   const cut=Math.max(1-ease(s.t/.6),ease((s.screenTime-CUE.salvo+1.1)/1.1));
+   if(cut>0){g.save();g.globalAlpha=cut;scrollCity(s);carrier(s,{x:s.d.gawX,y:s.d.gawY+s.f.camera,w:300,face:-1,a:0});g.restore();}
+  }
+ }
+ function wreckage(s){
+  const t=s.screenTime-CUE.blast,{x,y}=s.impact;
+  smoke(t,x,y,254);smoke(t+.9,x+48,y,183);
+  glow(x,y-12,91+13*Math.sin(t*23),'#fc5821');
+  const u=ease(t/13);
+  g.save();g.translate(190*u,-25*u);allies(s);g.restore();
+ }
  function draw(s){
   g.save();g.imageSmoothingEnabled=true;
   switch(s.phase){
-   case 'ending':city(s);allies(s);fade(ease(s.t/api.ENDING));break;
+   case 'ending':city(s);if(s.screenTime&&s.impact)wreckage(s);else allies(s);fade(ease(s.t/api.ENDING));break;
+   case 'orders':case 'betrayal':pursuit(s);break;
+   case 'aftermath':city(s);wreckage(s);break;
    case 'dome':stadium(s.t===0&&!api.active()?5:s.t);break;
    case 'zaku':case 'turn':scrollCity(s);if(s.phase==='turn')fade(1-ease(s.t/.25));break;
    case 'discovery':discovery(s);break;
    default:{
     city(s);
-    if(s.phase==='fall')hall.memory(ease((s.t-COMM+2.4)/1.15));
+    if(s.phase==='fall'){
+     const memory=s.film ? .38*ease((s.screenTime-CUE.memory)/.6)*(1-ease((s.screenTime-CUE.pass+.7)/.7)) : ease((s.t-COMM+2.4)/1.15);
+     hall.memory(memory);
+    }
     if(s.phase==='blast'){
-     hall.memory(1-ease(s.t/.12));
+     if(!s.film)hall.memory(1-ease(s.t/.12));
      fx.blast(s.t,s.impact.x,s.impact.y,s.radius*(1-Math.pow(1-sat(s.t/1.35),2)));
     }else carrier(s,gaw());
     if(s.phase!=='raid')allies(s);
     if(s.phase==='salvo'||s.phase==='rush')fire(s);
-    if(s.phase==='fall')hall.char(s.t);
+    if(s.phase==='fall'){
+     if(!s.film)hall.char(s.t);
+     else{
+      const q=gaw(),t=s.screenTime-CUE.pass;
+      for(let i=0;i<7;i++)hit(q.x+56*Math.sin(i*27),q.y+34*Math.cos(i*13),92,t-i*.31);
+      if(t>3.3){const b=ship();hit(b.x+65,b.y+25,77,t-3.3);smoke(t,b.x+66,b.y+20,74);}
+     }
+    }
    }
   }
   g.restore();
@@ -337,6 +521,12 @@ root.createTenBattleArt=function(api){
   progress(x+14,69,w-28,fraction,color);
  }
  function overlay(s){
+  if(s.phase==='orders'||s.phase==='betrayal'){
+   const orders=s.phase==='orders',until=(orders?CUE.salvo:CUE.rush)-s.screenTime;
+   if(until<4)status(orders?'一斉射撃　回避準備':'ガウ特攻　低空を維持',Math.max(1,Math.ceil(until))+' 秒',1-until/4,gold,319);
+   return;
+  }
+  if(s.film&&['fall','blast'].includes(s.phase)&&s.alt>=s.safe&&s.screenTime>163)return;
   if(!['zaku','turn','raid','salvo','rush','fall','blast'].includes(s.phase))return;
   g.save();
   const {communication}=flight.art;
@@ -368,9 +558,9 @@ root.createTenBattleArt=function(api){
     status('ガウ HP',s.gawHP+'%',s.gawHP/100,red,192,597);
    }
   }else if(s.phase==='rush'){
-   status('ガウ HP',s.gawHP+'%',s.gawHP/100,red,176,305);
-   status('衝突まで',Math.max(0,COLLISION-s.t).toFixed(1)+' 秒',(COLLISION-s.t)/COLLISION,gold,205,491);
-   status('一斉射撃','× '+s.ammo,s.ammo/10,blue,176,706);
+   status('ガウ HP',s.gawHP+'%',s.gawHP/100,red,165,194);
+   status('衝突まで',Math.max(0,COLLISION-s.t).toFixed(1)+' 秒',(COLLISION-s.t)/COLLISION,gold,205,369);
+   status('一斉射撃','× '+s.ammo,s.ammo/10,blue,163,584);
    if(s.missFlash>0)text('射線逸脱',gaw().x,205,25,red,'center');
    notice('特攻',3.3);
   }else{
@@ -379,7 +569,7 @@ root.createTenBattleArt=function(api){
    const y=WB.y-s.safe;
    g.setLineDash([10,9]);line(18,y,319,y,c,2);g.setLineDash([]);
    if(!safe){box(20,y-30,110,27,'#03142bdd');text('安全高度',30,y-9,19,c);}
-   if(s.phase==='fall')notice('退避',COMM);
+   if(s.phase==='fall')notice('退避',s.fallSpan||COMM);
   }
   g.restore();
  }

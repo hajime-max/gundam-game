@@ -5,7 +5,7 @@
 Object.assign(root.StageTenArt,{
  hallActors:'assets/stage10-ballroom/actors.png',
  hallWar:'assets/stage10-ballroom/war.png',
- report:'assets/stage10-ballroom/radio-v480.webp'
+ report:'assets/stage10-ballroom/radio-v485.webp'
 });
 const sat=x=>Math.max(0,Math.min(1,x));
 const ease=x=>sat(x)**2*(3-2*sat(x));
@@ -61,45 +61,144 @@ root.createTenBallroom=function({W,H,ctx:g,images}){
   g.lineWidth=2;g.strokeStyle='#ffb492';g.stroke(rim);
   g.restore();
  }
- // Source 16:52–17:16, 24 fps. Key changes measured from the source
- // animation. A negative cell leaves the street visible during the pan.
- const cells=[[0,-1],[17,0],[20,1],[23,2],[26,0],[29,2],[38,0],[41,2],[44,1],[47,2],[50,1],[56,0],[59,2],[65,1],[68,2],[71,0],[74,2],[77,0],[80,1],[83,2],[86,0],[89,1],[92,2],[95,0],[98,1],[101,2],[104,0],[107,2],[110,1],[113,3],[116,4],[119,5],[122,6],[125,7],[133,6],[136,7],[149,6],[151,7],[160,6],[163,7],[184,6],[187,7],[200,-1],[274,8],[324,9],[327,10],[330,11],[333,12],[373,13],[393,14],[395,15],[401,16],[404,17],[406,15],[408,17],[410,16],[421,17],[426,15],[429,16],[442,18],[443,19],[446,20],[449,18],[452,19],[455,20],[458,19],[461,18],[464,20],[467,18],[470,20],[473,19],[480,20],[483,18],[486,19],[489,20],[492,18],[495,19],[498,18],[501,20],[504,19],[507,20],[510,18],[515,20],[518,19],[524,20],[527,18],[530,19],[533,20],[542,21],[546,22],[549,23],[560,22],[564,23]];
- function report(t){
-  const f=Math.floor(t*24);
-  if(f<17||f>=576)return;
-  let i=cells.length-1;
-  while(i>0&&cells[i][0]>f)i--;
-  const n=cells[i][1];
-  if(n<0)return;
-  const monitor=f>=373&&f<442||f>=542;
-  const inAt=f<200?17:f<373?274:f<442?373:f<542?442:542;
-  const outAt=f<200?200:f<373?373:f<442?442:f<542?542:576;
-  const u=cue(f,inAt-1,inAt+3)*(1-cue(f,outAt-3,outAt));
-  begin();
-  g.globalAlpha=u;
-  if(monitor){g.translate(.88*w,0);g.scale(-.88,.88);}
-  g.translate(105*(1-u),0);
-  const frame=new Path2D('M647 -2H1202V328Z');
-  const sheet=images.stage10_report.im,x=n%5*512,y=Math.floor(n/5)*304;
-  g.save();g.clip(frame);
-  g.drawImage(sheet,x,y,512,304,648,0,552,328);
-  // The original receiver flickers briefly when the connection opens.
-  if(monitor){
-   if(f>=410&&f<421||f>=436&&f<442||f>=551&&f<557||f>=564&&f<567||f>=573){
-    for(let r=0;r<245;r+=4){
-     const streak=Math.sin(r*.955+f*6.7)*Math.cos(r*.15-f*3);
-     if(Math.abs(streak)<.32)continue;
-     g.drawImage(sheet,x,y+r,512,4,648+streak*17,r*328/304,552,4.4);
-     box('#d4f8ff32',698,r*328/304,530,1.7);
-    }
+ // Episode 10, 16:52–17:16. Sample both tracks from the same audio clock,
+ // including after a seek. Frame zero starts at 16:52.
+ // 0 closed, 1 narrow, 2 open, 3 rounded. Timed to syllables on the
+ // 24 kHz dialogue track (1,000 samples/frame). Radio noise is not speech.
+ const speech=[
+  [29,2],[32,3],[35,1],[37,2],[40,0],
+  [47,3],[49,0],[50,1],[52,3],[54,1],[56,3],[58,1],[60,3],[62,0],[63,1],[66,0],
+  [81,2],[84,1],[86,2],[88,1],[90,3],[93,0],[95,1],[97,2],[99,1],[101,2],
+  [103,1],[106,3],[108,1],[110,2],[113,0],
+  [133,1],[135,3],[137,1],[139,3],[141,1],[143,3],[145,2],[148,1],[149,0],
+  [165,3],[168,0],[170,2],[174,1],[175,2],[177,3],[179,1],[181,3],[183,1],[184,2],[186,1],[187,2],[190,1],[192,0],
+  // The two spoken lines after the camera comes to rest.
+  [283,2],[286,3],[288,1],[290,3],[293,1],[296,2],[298,1],[300,3],
+  [302,0],[303,1],[306,0],[307,1],[309,2],[311,1],[312,0],
+  [341,2],[344,1],[345,2],[347,3],[349,1],[351,3],[353,2],[355,1],
+  [357,2],[359,1],[361,0],[362,3],[364,2],[366,3],[368,1],[369,0],
+  // First monitor reply, the commander's report and the last reply.
+  [407,2],[410,0],[411,1],[414,2],[417,1],[418,0],[420,1],[422,2],[425,1],[426,0],
+  [449,3],[451,0],[452,1],[454,3],[456,1],[458,3],[460,1],[462,2],[464,1],
+  [467,2],[469,1],[471,3],[474,1],[475,0],
+  [488,1],[490,3],[493,1],[494,2],[496,1],[499,0],[500,3],[503,0],[504,2],
+  [507,1],[509,3],[511,2],[514,1],[516,3],[518,2],[520,1],[521,0],
+  [529,3],[531,1],[533,2],[536,1],[537,0],
+  [551,3],[555,1],[558,2],[561,1],[562,0]
+ ];
+ const lips=new Uint8Array(576);
+ for(let i=0;i<speech.length;i++){
+  const [from,shape]=speech[i];
+  lips.fill(shape,from,speech[i+1]?.[0]??576);
+ }
+ // Two distinct bursts of interference alternate on the original receiver.
+ // The second reply has a closer camera and three shorter dropouts.
+ const noise=new Uint8Array(576);
+ for(const [start,pattern] of [[410,'11221212211'],[436,'112211'],[551,'121221'],[564,'12112'],[573,'121']]){
+  for(let j=0;j<pattern.length;j++)noise[start+j]=Number(pattern[j]);
+ }
+ const frame=new Path2D('M0 0H552V345Z');
+ const sill=new Path2D('M397 316L476 278L572 248V350H400Z');
+ const display=new Path2D('M8 0H319Q327 0 327 9V213Q327 222 319 222H9Q0 222 0 213V9Q0 0 8 0Z');
+ // The same portrait and cockpit artwork as preview-10. Anchor the camera
+ // on the speaker's mouth, so changing a lip cell never shifts the face.
+ function portrait(sheet,f,garma,x,y,k,angle){
+  const blink=garma&&f>=429&&f<434;
+  const col=blink?Number(f>=430&&f<433):lips[f],row=blink?2:noise[f]?3:Number(garma);
+  g.save();
+  g.translate(x,y);g.rotate(angle);g.scale(-k,k);
+  g.drawImage(sheet,486*col,486*row,486,486,garma?-202:-277,garma?-274:-277,486,486);
+  g.restore();
+ }
+ function cockpit(sheet,f){
+  const approach=f<200,close=f<442&&!approach;
+  const turn=approach?cue(f,110,124):cue(f,322,336);
+  const push=approach?cue(f,19,195):close?cue(f,275,367):cue(f,443,540);
+  const nod=sin((approach||close?turn:cue(f,515,541))*PI);
+  const x=(approach?386-23*turn:close?382+11*turn:374)+6*push;
+  const y=(approach?161:close?151:151)+nod*5+1.6*sin(f*.087);
+  const k=(approach?.64+.045*turn:close?.79:.66)+push*.037;
+  const tilt=approach?.015-.066*turn:close?-.08+.115*turn:-.035-.034*nod;
+  g.drawImage(sheet,972,972,972,486,-52+turn*12,-21,688,362);
+  box(approach?'#071a2d38':'#0a122873',0,0,554,330);
+  if(!approach){
+   g.save();g.translate(154,0);g.transform(1,0,-.4,1,0,0);
+   box('#0e1829',0,-4,130,326);
+   for(let i=0;i<3;i++){
+    const top=i*93-15;
+    box('#405267',5,top,119,86);box('#191924',9,top+4,111,78);
+    box('#d99447',14,top+9,101,68);box('#f9c678',18,top+13,93,60);
+    box('#724339',61,top+8,3,71);box('#724339',12,top+42,106,3);
    }
-   for(let r=0;r<328;r+=4)box('#0009281a',648,r,560,1);
-   box('#effaff1f',648,(t*175)%326,560,6);
+   g.restore();
+   light(185,65,152,.22);
+   box('#320e22',474,0,80,328);
+   for(let r=0;r<6;r++)box('#69343c',475,3+r*57,80,53);
+  }
+  portrait(sheet,f,false,x,y,k,tilt);
+  // The foreground edge of the cockpit overlaps the shoulder.
+  g.fillStyle='#0e1729';g.fill(sill);
+  g.lineWidth=7;g.strokeStyle='#10101b';g.stroke(sill);
+  g.lineWidth=2.5;g.strokeStyle='#55647a';g.stroke(sill);
+  // Brief reflection as the commander looks back towards the dome.
+  const shine=cue(f,321,343);
+  glint(x+54-76*shine,y-60+9*shine,.69*sin(PI*shine));
+ }
+ function receiver(sheet,f){
+  const close=f>=542,elapsed=f-(close?542:373);
+  box('#1e3440',0,0,554,346);
+  g.save();g.translate(162,13);g.transform(1,-.075,.14,1,0,0);
+  box('#415969',-15,-15,357,255);
+  box('#101c2c',-10,-10,347,242);
+  g.save();g.clip(display);
+  if(f<395){
+   // Power on at the radio cue, half a second before the first syllable.
+   box(f<393?'#050d14':'#c7daca',0,0,327,222);
+  }else{
+   g.drawImage(sheet,972,972,972,486,-24,-6,488,265);
+   box('#193d61b5',0,0,330,224);
+   const nod=sin(PI*(close?cue(f,549,565):cue(f,405,418)));
+   portrait(sheet,f,true,173+nod*2,(close?145:143)+nod*4,(close?.78:.62)+.018*cue(elapsed,0,48),.025+.032*nod);
+   box('#75beec1b',0,0,327,222);
+   if(noise[f]){
+    const x=327*(noise[f]-1);
+    if(close)g.drawImage(sheet,x,1944,327,222,-38,-25,403,274);
+    else g.drawImage(sheet,x,1944,327,222,0,0,327,222);
+   }
+   for(let r=0;r<222;r+=4)box('#07143a1b',0,r,328,1);
   }
   g.restore();
-  g.beginPath();g.moveTo(647,-2);g.lineTo(1202,328);
-  g.lineWidth=7;g.strokeStyle='#040d20';g.stroke();
-  g.lineWidth=2.5;g.strokeStyle=monitor?'#8bdaff':'#ffb265';g.stroke();
+  g.strokeStyle='#81aebc';g.lineWidth=2.6;g.stroke(display);
+  for(let j=0;j<4;j++){
+   box('#101e2b',210+j*32,246,27,13);
+   box(j===0?'#61fbda':'#d5994a',213+j*32,248,21,7);
+  }
+  box('#091823',349,22,48,184);
+  for(const r of [52,108,164]){
+   g.fillStyle='#387779';g.beginPath();g.arc(371,r,15,0,2*PI);g.fill();
+   const pressed=r===164&&f>=384&&f<395;
+   g.fillStyle=pressed?'#bcffab':'#76d1a7';g.beginPath();g.arc(371,r-(pressed?1:5),12,0,2*PI);g.fill();
+  }
+  g.restore();
+ }
+ function report(t){
+  const f=Math.floor(t*24);
+  if(f<17||f>=200&&f<274||f>=576)return;
+  const monitor=f>=373&&f<442||f>=542;
+  // Leave the dome unobstructed during the pan. The second window stays
+  // pinned at the top right through all three switches.
+  const u=f<200?cue(f,16,20)*(1-cue(f,197,200)):cue(f,273,277);
+  const corner=root.StageNineDialogue.cornerBounds(g,W,H);
+  g.save();g.imageSmoothingEnabled=true;
+  g.translate(corner.x,corner.y);
+  g.scale(corner.w/552,corner.h/345);
+  g.globalAlpha*=u;
+  g.clip(frame);
+  const sheet=images.stage10_report.im;
+  if(monitor)receiver(sheet,f);else cockpit(sheet,f);
+  g.beginPath();g.moveTo(0,0);g.lineTo(552,345);
+  g.lineWidth=10;g.strokeStyle='#040d20';g.stroke();
+  g.lineWidth=5;g.strokeStyle=monitor?'#8bdaff':'#ffb265';g.stroke();
   g.restore();
  }
  return {memory,char,report};

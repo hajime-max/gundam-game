@@ -25,6 +25,8 @@ body:not(.ten-playing) .screen:has(#ten-tests) :is(.mobile-actions,#player-hud){
 .ten-pilot:not(.ten-equip) .mobile-actions>div:not(.burner-control){display:none!important}
 .ten-playing:not(.ten-pilot) #game{object-fit:contain}
 body.ten-playing.ten-report #save-game{top:max(6px,env(safe-area-inset-top));right:calc(50% - 26px)}
+body.ten-playing.ten-film:not(.ten-pilot) #save-game{top:max(6px,env(safe-area-inset-top));left:max(9px,env(safe-area-inset-left));right:auto}
+body.ten-playing.ten-film.ten-pilot #save-game{top:auto;bottom:max(10px,env(safe-area-inset-bottom));right:calc(50% - 26px)}
 @media(min-width:901px) and (pointer:fine) and (max-height:940px){
  /* A short desktop window must still show the ordinary bar below the canvas. */
  :is(body.ten-playing,body:has(#ten-tests)) main{padding-top:8px}
@@ -36,6 +38,8 @@ body.ten-playing.ten-report #save-game{top:max(6px,env(safe-area-inset-top));rig
 }
 @media(orientation:landscape) and (max-width:900px),(orientation:landscape) and (any-pointer:coarse){
  .ten-playing.developer-active:not(.ten-report) #save-game{top:max(5px,env(safe-area-inset-top));right:calc(101px + env(safe-area-inset-right))}
+ .ten-film main>header{top:auto;bottom:max(6px,env(safe-area-inset-bottom));right:auto;left:max(6px,env(safe-area-inset-left))}
+ .ten-film.ten-pilot .topline{width:65%;letter-spacing:0}
 }
 @media(orientation:portrait) and (max-width:900px){
  .ten-pilot .powerbar{width:100%}

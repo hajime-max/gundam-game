@@ -1,11 +1,18 @@
 (function(root){
 'use strict';
 const DISCOVERY=24,DOME=8.4,COMM=6.4,ENDING=1.6,COLLISION=8,SHOT=.7,FLIGHT=.32;
+// The approved 24 fps sequence starts 72 frames before the 17:35 shot list.
+// Allow .72 s for the batteries to move out before the first muzzle flash.
+const CUE={salvo:(1114+72)/24-.72,radio:(2533+72)/24,rush:(3452+72)/24,
+ memory:(4298+72)/24,pass:(4432+72)/24,blast:203.5,end:5232/24};
+// The two jumps belong to the discovery cut only. Drive motion and
+// impact from the same voice clock, even across a pause, save or slow frame.
+const hops=[{launch:46/24,land:72/24,height:122},{launch:170/24,land:198/24,height:144}];
 const sat=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t;
 const ease=x=>{x=sat(x);return x*x*(3-2*x);};
 const prepared=t=>Math.min(10,1+Math.floor((t+1e-6)/5));
 const labels={dome:'ニューヤーク / 雨天野球場',zaku:'市街地 / ザク隊',discovery:'ドーム発見 / ガルマへの通信',turn:'背後からの追撃',raid:'市街地 / 囮作戦',
- salvo:'背後からの一斉射撃',rush:'ガウ特攻',fall:'シャアの通信',blast:'爆風回避',ending:'ニューヤーク / 作戦完了'};
+ orders:'攻撃準備',salvo:'背後からの一斉射撃',betrayal:'炎上するガウ / シャアの通信',rush:'ガウ特攻',fall:'ホワイトベース急上昇',blast:'爆風回避',aftermath:'ガウ墜落',ending:'ニューヤーク / 作戦完了'};
 const WB={x:164,y:366,w:261};
 root.createStageTen=function(api){
  const {W,H,ctx}=api;
@@ -16,15 +23,44 @@ root.createStageTen=function(api){
  const fx=root.createTenFX(api);
  const params=new URLSearchParams(location.search),route=params.get('stage10-test')==='1'?params.get('route'):null;
  let s,radio,waiting=0,retry=0;
+ const movie=root.createStageNineDialogue?.(api,{id:'stage10',duration:CUE.end,source:'game-assets/video/stage10-garma-v488.mp4?v=488'});
+ function syncMedia(){
+  if(radio&&(s.phase!=='discovery'||!api.active()||api.muted()))pauseRadio();
+  if(s.film)movie.sync(!s.done&&api.active(),api.muted());
+ }
+ function pauseMedia(){pauseRadio();movie?.pause();}
+ function stopFilm(){
+  if(s?.film){movie.close();s.film=null;}
+ }
+ function startFilm(position){
+  if(!movie)return;
+  s.screenTime=position;
+  s.film={position};
+  movie.bind(s.film);
+  // Start synchronously on the signal or test button on mobile.
+  syncMedia();
+ }
+ function resumeWithoutFilm(){
+  // Only after repeated failed reloads. Never advance on a mere pause,
+  // buffering delay, or a device asking for its first playback gesture.
+  const origin=s.phase==='fall'?gaw():null;
+  stopFilm();delete s.screenTime;
+  if(s.phase==='orders')go('salvo');
+  else if(s.phase==='betrayal')charge();
+  else if(s.phase==='fall'){
+   s.origin=origin;s.fallSpan=COMM;s.t=0;
+  }else if(s.phase==='aftermath')finishFilm();
+ }
  function prepareRadio(){
   if(!root.GameSound)return;
-  radio??=root.GameSound.createVoice('game-assets/audio/stage10-discovery.wav?v=484',{clean:true,end:DISCOVERY});
+  radio??=root.GameSound.createVoice('game-assets/audio/stage10-discovery.wav?v=488',{clean:true,end:DISCOVERY});
   root.GameSound.preload(radio)?.catch?.(()=>{});
+  api.prepareLand?.();
  }
  function pauseRadio(){
   if(radio&&(!radio.paused||radio.pending))radio.pause();
  }
- document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseRadio();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseMedia();});
  function beginDiscovery(){
   api.clearFront();api.clearFlightEffects();api.resetTrail();api.clearInput();controls.release();
   s.q.warning=false;s.q.barrage=null;s.q.shots=[];s.q.blasts=[];
@@ -69,11 +105,12 @@ root.createStageTen=function(api){
     waiting=s.t>before?0:waiting+dt;
    }
   }else pauseRadio();
+  for(const hop of hops)if(before<hop.land&&s.t>=hop.land)api.land();
   if(s.t>=DISCOVERY)turn();
  }
  const controls=root.createTenControls(api,{jump,signal,skip,shoot,equip:()=>{if(s.phase==='zaku')api.equip();}});
  function reset(){
-  pauseRadio();radio=null;controls.release();
+  pauseRadio();stopFilm();radio=null;controls.release();
   s={revision:5,phase:'dome',t:0,age:0,d:decoy.initial(),f:flight.initial(),q:squad.initial(),volley:0,
    scroll:0,turnShift:0,gawHP:100,ammo:1,stock:0,
    shots:[],launched:0,misses:0,nextShot:0,combat:0,flash:0,alt:0,jet:0,done:false};
@@ -84,14 +121,18 @@ root.createStageTen=function(api){
  function begin(part){
   const p=api.player();p.melee=null;p.backBoost=0;
   api.clearFront();api.clearInput();api.resetTrail();
-  if(['raid','gaw','fall','salvo'].includes(part)){
+  if(['raid','orders','salvo','radio','gaw','fall'].includes(part)){
    p.x=840;p.y=s.f.top;api.resetTrail();beginDecoy();
-   if(part==='salvo'){s.d.t=25;signal();}
-   if(part==='gaw'||part==='fall'){
+   if(part==='orders'||part==='salvo'){s.d.t=25;signal(part==='salvo');}
+   if(['radio','gaw','fall'].includes(part)){
     // Mid-battle test entry. Normal play always starts with one salvo.
     s.d.t=25;s.d.age=DOME+25;s.d.scroll=4290;s.stock=6;s.ammo=1;s.gawHP=50;
-    s.d.zoom=.69;go('rush');s.nextShot=SHOT-FLIGHT;
-    if(part==='fall'){s.t=6.3;s.gawHP=0;drop();}
+    s.d.zoom=.69;s.d.exit=1;go('rush');s.nextShot=SHOT-FLIGHT;
+    if(part==='radio'&&movie){go('betrayal');startFilm(CUE.radio);}
+    else{
+     startFilm(CUE.rush+(part==='fall'?COLLISION:0));
+     if(part==='fall'){s.t=6.3;s.gawHP=0;drop();}
+    }
    }
   }else if(part==='discovery'){s.scroll=1100;p.x=195;p.y=s.f.top;beginDiscovery();}
   else if(['zaku','char','upper','passage'].includes(part))beginZaku(part==='char',part);
@@ -107,6 +148,7 @@ root.createStageTen=function(api){
  }
  function beginDecoy(retry=false){
   // Start the preparation clock only once the camera has turned around.
+  stopFilm();
   s.d=decoy.initial();s.ammo=1;s.stock=0;s.launched=0;s.misses=0;
   s.gawHP=100;s.combat=0;s.nextShot=0;s.shots=[];s.flash=0;
   api.player().inv=retry?1:0;
@@ -140,14 +182,27 @@ root.createStageTen=function(api){
  function skip(){
   if(s.phase==='dome')beginZaku();
   else if(s.phase==='discovery')turn();
+  else if(s.phase==='orders'){go('salvo');startFilm(CUE.salvo);}
+  else if(s.phase==='betrayal'){startFilm(CUE.rush);charge();}
+  else if(escaped()){startFilm(CUE.blast);go('blast');}
+  else if(s.phase==='aftermath')finishFilm();
  }
+ function escaped(){return s.phase==='fall'&&s.film&&s.alt>=s.safe&&s.screenTime>163;}
  function jump(){
   if(['zaku','turn','raid','salvo'].includes(s.phase))flight.toggle(s.f);
  }
- function signal(){
+ function signal(direct=false){
   if(s.phase!=='raid'||api.player().dying)return;
-  s.ammo=s.stock=prepared(s.d.t);go('salvo');api.signal();
+  s.ammo=s.stock=prepared(s.d.t);api.signal();
   s.nextShot=.72;
+  go(movie&&!direct?'orders':'salvo');
+  startFilm(direct?CUE.salvo:0);
+ }
+ function charge(){
+  go('rush');api.warning();
+ }
+ function finishFilm(){
+  stopFilm();api.score(3000);go('ending');
  }
  function respawn(){
   const left=s.phase==='raid'||s.phase==='salvo';
@@ -170,10 +225,19 @@ root.createStageTen=function(api){
   }
   if(s.phase==='rush'){
    const turn=ease((s.t+ahead)/1.36),v=sat((s.t+ahead-1.36)/(COLLISION-1.36));
+   if(s.film)return {x:935-597*Math.pow(v,1.5),y:350-34*Math.sin(Math.PI*v)-s.alt*ease((v-.6)/.4),
+    w:315,a:-v*.08,face:1};
    return {x:mix(479,935,turn)-597*Math.pow(v,1.5),y:mix(314,350,turn)-78*Math.sin(Math.PI*turn)-34*Math.sin(Math.PI*v)-s.alt*ease((v-.6)/.4),
     w:mix(207,315,turn),a:Math.sin(turn*Math.PI)*.15-v*.08,face:-Math.cos(turn*Math.PI)};
   }
-  const u=sat(s.t/COMM);
+  if(s.film){
+   const t=s.screenTime,close=ease(s.t/(s.fallSpan+CUE.pass-CUE.blast)),fall=sat((t-CUE.pass)/(CUE.blast-CUE.pass));
+   const near=Math.min(s.origin.x,s.impact.x)-114;
+   return {x:mix(s.origin.x,near,close)+(s.impact.x-near)*fall,
+    y:mix(s.origin.y,337,close)+211*fall*fall+Math.sin(1.6*t)*4*(1-fall),
+    w:315+32*close-75*fall,a:-.06-.08*close-.46*fall,face:1};
+  }
+  const u=sat(s.t/(s.fallSpan||COMM));
   return {x:mix(s.origin.x,s.impact.x,u*(2-u)),y:mix(s.origin.y,s.impact.y,u*(.21+.79*u)),
    w:315-43*u,a:-.06-.54*u,face:1};
  }
@@ -195,7 +259,8 @@ root.createStageTen=function(api){
   s.safe=Math.round(mix(238,157,spare));
   // The shockwave reaches the ship's lower hull if the height is insufficient.
   s.radius=Math.hypot(s.impact.x-WB.x-72,s.impact.y-WB.y+s.safe-35);
-  s.shots=[];go('fall');api.explosionSound(false);
+  s.fallSpan=s.film?Math.max(COMM,CUE.blast-s.screenTime):COMM;
+  s.shots=[];go('fall');if(!s.film)api.explosionSound(false);
  }
  function guns(dt){
   s.combat+=dt;
@@ -208,7 +273,11 @@ root.createStageTen=function(api){
    s.flash=.17;s.gawHP=Math.max(0,s.gawHP-b.damage);
    if(s.phase==='salvo'&&s.gawHP<=50){
     s.d.warning=false;s.d.bursts=[];s.d.shots=[];s.d.warm=null;
-    go('rush');api.warning();
+    if(s.film){
+     // Pull the decoy and the escorts out of danger during the transmission.
+     // Leave the ammunition, shot cadence and HP at the actual combat values.
+     s.d.exit=1;s.shots=[];go('betrayal');api.clearInput();
+    }else charge();
    }else if(!s.gawHP){drop();return;}
   }
   s.shots=s.shots.filter(b=>b.age<FLIGHT+.16);
@@ -220,10 +289,26 @@ root.createStageTen=function(api){
  }
  function fail(reason){
   if(s.done)return;
-  s.done=true;controls.release();api.fail(reason);
+  s.done=true;pauseMedia();controls.release();api.fail(reason);
  }
  function update(dt){
   if(s.done)return;
+  // A decoder stall, background tab or saved seek must never consume the
+  // player's eight seconds. Substep impacts even on a slow phone.
+  if(s.film){
+   if(movie.unavailable){resumeWithoutFilm();return;}
+   const now=s.film.done?CUE.end:s.film.position;
+   let remaining=Math.min(.16,now-s.screenTime);
+   while(remaining>1e-7&&s.film&&!s.done){
+    const step=remaining>=.04-1e-7 ? .04 : remaining;
+    s.screenTime+=step;advance(step);remaining-=step;
+   }
+   if(s.phase==='aftermath'&&s.film?.done&&s.screenTime>=CUE.end-.01)finishFilm();
+   return;
+  }
+  advance(dt);
+ }
+ function advance(dt){
   const before=s.t,p=api.player();
   if(s.phase==='zaku'&&!p.dying){
    squad.checkRetreat(s.q);
@@ -253,6 +338,12 @@ root.createStageTen=function(api){
     api.pan(s.turnShift*(ease(s.t/1.2)-ease(before/1.2)));
     if(s.t>=1.2)beginDecoy();
     break;
+   case 'orders':
+    if(s.screenTime>=CUE.salvo)go('salvo');
+    break;
+   case 'betrayal':
+    if(s.screenTime>=CUE.rush)charge();
+    break;
    case 'raid':case 'salvo':{
     const d=s.d;
     decoy.update(d,dt,s.f);
@@ -269,19 +360,19 @@ root.createStageTen=function(api){
     break;
    }
    case 'rush':
-    s.d.exit=sat(s.t/1.25);lift(dt);
+    s.d.exit=s.film?1:sat(s.t/1.25);lift(dt);
     if(s.t>=COLLISION){
      api.explosionSound(true);fail('ガウがホワイトベースに激突。上昇を少し待ち、砲撃を命中させよう。');
     }else guns(dt);
     break;
    case 'fall':
     lift(dt);
-    if(s.t>=COMM){go('blast');api.explosionSound(true);}
+    if(s.t>=(s.fallSpan||COMM)){go('blast');if(!s.film)api.explosionSound(true);}
     break;
    case 'blast':
     lift(dt);
     if(s.t>=1.35&&s.alt<s.safe){fail('爆風がホワイトベースに直撃。ガウ撃破後、上昇を長押しして退避しよう。');break;}
-    if(s.t>=2.35){api.score(3000);go('ending');}
+    if(s.t>=2.35){if(s.film)go('aftermath');else finishFilm();}
     break;
    case 'ending':
     if(s.t>=ENDING){s.done=true;api.complete();}
@@ -308,12 +399,15 @@ root.createStageTen=function(api){
   if(s.phase==='discovery')return .22+.03*sat(s.t/DISCOVERY);
   if(s.phase==='turn')return .25;
   if(s.phase==='raid')return .26+.16*sat(s.d.t/45);
+  if(s.phase==='orders')return .42;
+  if(s.phase==='betrayal')return .60;
   if(s.phase==='salvo'||s.phase==='rush')return .42+.36*(1-s.gawHP/100);
-  if(s.phase==='fall')return .78+.1*sat(s.t/COMM);
+  if(s.phase==='fall')return .78+.1*sat(s.t/(s.fallSpan||COMM));
   if(s.phase==='blast')return .88+.04*sat(s.t/2.35);
+  if(s.phase==='aftermath')return .92;
   return .92+.08*sat(s.t/ENDING);
  }
- const art=root.createTenBattleArt({...api,city,flight,squad,decoy,dome,hall,fx,ship,gaw,WB,COMM,COLLISION,DOME,ENDING,message});
+ const art=root.createTenBattleArt({...api,city,flight,squad,decoy,dome,hall,fx,ship,gaw,WB,COMM,COLLISION,DOME,ENDING,message,hops,CUE});
  reset();
  return {
   reset,begin,update,respawn,shoot,jump,manual:true,nextPreview:true,afterMove(){},
@@ -330,22 +424,28 @@ root.createStageTen=function(api){
    // Keep the engine's weapon effects, options, capsules and player in world space.
    if(s.phase==='zaku'){ctx.save();ctx.translate(0,s.f.camera);}
   },
-  drawOverlay(){if(s.phase==='zaku')ctx.restore();art.overlay(s);},
+  drawOverlay(){if(s.phase==='zaku')ctx.restore();art.overlay(s);if(s.film)movie.draw();},
   filterDamage:(e,d)=>s.phase==='zaku'&&!squad.sheltered(s.q,e)?squad.filterDamage(s.q,e,d):0,
   get inCover(){return inCover();},
   get facing(){return s.f.facing||1;},
   onKilled(e){squad.killed(s.q,e);return true;},
   blocks:(b,friendly)=>s.phase==='zaku'&&squad.blocks(s.q,b,friendly),meleeLineClear:()=>false,
   get reporting(){return s.phase==='discovery';},
-  syncMedia(){if(radio&&(s.phase!=='discovery'||!api.active()||api.muted()))pauseRadio();},
+  get filmActive(){return !!s.film||s.phase==='ending'&&!!s.screenTime;},
+  syncMedia,pauseMedia,gesture(){if(s.film)movie.gesture();},
   get locked(){return s.phase!=='zaku';},get hidden(){return s.phase!=='zaku';},
-  syncControls:()=>controls.sync(s.phase),
+  syncControls(){
+   const safeBlast=s.film&&s.phase==='blast'&&s.alt>=s.safe;
+   controls.sync(escaped()?'aftermath':safeBlast?'ending':s.phase,!!s.film);
+  },
   get piloting(){return ['zaku','turn','raid','salvo'].includes(s.phase);},
   get jumpCaption(){return s.f.flying?'降下':s.f.falling?'再噴射':'ジャンプ';},
   testKit:()=>({weapon:params.get('weapon')||'vulcan',options:Number(params.get('options'))||0}),
   get briefing(){
    if(route==='preview10')return '第9話の最後に流れるSD予告を再生してから、第10話のドーム潜伏へ進みます。';
    if(route==='preview11')return '第10話クリア後のSD予告「イセリナ、恋のあと」を再生します。';
+   if(route==='orders')return '「ビーム砲開け」から通しで再生。一斉射撃中は回避、ガウ撃破後は上昇を長押し。';
+   if(route==='radio')return 'シャアの通信から再生。ガウの特攻を迎え撃ち、撃破後に上昇。';
    if(route==='gaw'||route==='fall')return 'ガウ撃破後、上昇を長押し。早く上がると砲撃が外れる。';
    if(route==='raid'||route==='salvo')return '弾幕をかわし、攻撃合図で味方が一斉射撃。撃破後は上昇して爆風から逃げろ。';
    if(route==='discovery')return 'シャア専用ザクがドーム内のホワイトベースを発見し、ガルマと通信します。';
@@ -356,7 +456,7 @@ root.createStageTen=function(api){
   get failureHint(){return s.phase==='zaku'?'短く飛んで機銃をかわし、敵の再装填を狙って撃とう。':'ドップの弾を引きつけて移動し、対空射撃の予告で降下しよう。';},
   get progress(){return progress();},get zone(){return labels[s.phase];},
   saveState:()=>s,loadState:data=>{
-   controls.release();
+   controls.release();stopFilm();
    if(data?.phase==='opening'){reset();return;}
    if([3,4,5].includes(data?.revision)){
     if(data.revision===3){
@@ -393,6 +493,7 @@ root.createStageTen=function(api){
      data.f.street=root.TenStreets.top;
     }
     s=data;waiting=retry=0;
+    if(s.film)movie.bind(s.film);
     s.f.facing??=1;
     s.q.hidden=inCover();
     if(s.phase==='discovery'||s.phase==='zaku'&&s.q.t>=squad.join-4)prepareRadio();
@@ -425,7 +526,7 @@ root.createStageTen=function(api){
    else if(data?.phase==='zaku')begin('zaku');
    else if(data){const d=s.d;Object.assign(s,data,{revision:5,d});}
   },
-  snapshot:()=>({...s,radioAt:radio?.currentTime||0,radioPlaying:!!radio&&!radio.paused,targets:api.enemies().map(e=>({...e})),lifting:controls.lifting})
+  snapshot:()=>({...s,filmStatus:s.film?movie.snapshot():null,radioAt:radio?.currentTime||0,radioPlaying:!!radio&&!radio.paused,targets:api.enemies().map(e=>({...e})),lifting:controls.lifting})
  };
 };
 })(window);

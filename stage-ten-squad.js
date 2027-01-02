@@ -627,8 +627,20 @@ root.createTenSquad=function(api){
    glow(m.x,m.y,r,e.red?'#ff385f':'#ffc434');
   }
  }
- function runner(x,y,t,running){
-  unit({x,y,red:true,oldX:x+(running?1:0),facing:-1,age:t,running,gun:Math.PI});
+ // Use the existing landing poses and the same boot and torso anchors
+ // as episode 7. The shadow stays on the pavement throughout each hop.
+ const landingAnchors=[[261,330],[707,345],[1142,374],[1580,381],[248,826],[688.5,829],[1141,816]];
+ function runner(x,y,t,running,pose=-1,lift=0){
+  if(pose<0){
+   unit({x,y,red:true,oldX:x+(running?1:0),facing:-1,age:t,running,gun:Math.PI});
+   return;
+  }
+  const [cx,foot]=landingAnchors[pose],a=images['stage7_charLanding'+pose],k=61/276;
+  g.save();g.translate(x,y+30);
+  g.fillStyle=lift>0?'#01061577':'#010615ac';
+  g.beginPath();g.ellipse(0,0,27-lift*.13,4,0,0,Math.PI*2);g.fill();
+  g.drawImage(a.im,a.sx,a.sy,a.sw,a.sh,(a.sx-cx)*k,(a.sy-foot)*k-lift,a.sw*k,a.sh*k);
+  g.restore();
  }
  function draw(q){
   g.save();g.imageSmoothingEnabled=false;

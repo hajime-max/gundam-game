@@ -70,7 +70,24 @@ root.createStageNineComms=function(isMuted){
  return {clip,pause,close,tick,gesture(){if(current&&media&&media.paused&&!attempt&&!isMuted())start();},
   get audible(){return !!(media&&!media.paused&&!media.ended);}};
 };
-root.createStageNineDialogue=function(api){
+function canvasMetrics(ctx,W,H){
+ const canvas=ctx?.canvas,rect=canvas?.getBoundingClientRect?.();
+ if(!rect?.width||!rect?.height)return {sx:1,sy:1,left:0,top:0};
+ let sx=rect.width/W,sy=rect.height/H,left=rect.left,top=rect.top;
+ const fit=root.getComputedStyle?.(canvas)?.objectFit;
+ if(fit!=='fill'){const scale=Math.min(sx,sy);left+=(rect.width-W*scale)/2;top+=(rect.height-H*scale)/2;sx=sy=scale;}
+ return {sx,sy,left,top};
+}
+// Episodes 9 and 10 share the approved 432 x 270 corner on a 1280-wide
+// battlefield. Correct for non-uniform scaling on landscape phones.
+function cornerBounds(ctx,W,H){
+ const m=canvasMetrics(ctx,W,H),w=W*432/1280,h=w*(5/8)*m.sx/m.sy;
+ return {...m,x:W-w,y:0,w,h,shape:'triangle'};
+}
+root.StageNineDialogue.cornerBounds=cornerBounds;
+// An optional all-triangle clip shares the same mobile video element, seek
+// recovery and corner geometry. It never enters episode 9's speech bubble.
+root.createStageNineDialogue=function(api,cornerClip=null){
  const {ctx,W,H}=api;
  let jumpClip=false;
  // On iOS an audible video started by the landing timer can stay on frame
@@ -94,7 +111,7 @@ root.createStageNineDialogue=function(api){
    job.state=sheet.naturalWidth===2304&&sheet.naturalHeight===648&&voice.duration>=JUMP_DURATION-.001?'ready':'failed';
   },()=>{job.state='failed';});
  }
- const source=()=>jumpClip?JUMP_SOURCE:SOURCE;
+ const source=()=>cornerClip?.source||(jumpClip?JUMP_SOURCE:SOURCE);
  let record=null,video=null,wanted=false,muted=false,status='idle',epoch=0,attempt=0,inFlight=false;
  let pendingSeek=false,lastAt=0,lastProgress=0,retries=0,retryTimer=null,reloading=false,bounds=null,seekTimer=null,seekAttempts=0,seekTarget=0;
  const clock=()=>root.performance?.now?.()??Date.now();
@@ -168,7 +185,9 @@ root.createStageNineDialogue=function(api){
    }
   }
   const run=epoch;
-  video=root.document.createElement('video');video.dataset.battleDialogue='stage9';video.id='stage9-dialogue-video';
+  video=root.document.createElement('video');
+  video.dataset.battleDialogue=cornerClip?.id||'stage9';
+  video.id=video.dataset.battleDialogue+'-dialogue-video';
   video.preload='auto';video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
   video.controls=false;video.loop=false;video.muted=muted;video.volume=1;
   video.setAttribute('aria-hidden','true');video.tabIndex=-1;
@@ -178,7 +197,7 @@ root.createStageNineDialogue=function(api){
   video.oncanplay=()=>{if(run!==epoch||current!==video)return;seek();if(wanted)play();};
   video.onseeked=()=>{if(run!==epoch||current!==video)return;seekSettled();if(wanted&&!pendingSeek)play();};
   video.onplaying=()=>{if(run!==epoch||current!==video)return;if(!wanted){video.pause();return;}seek();record.started=true;status='playing';inFlight=false;lastAt=position();lastProgress=clock();};
-  video.onpause=()=>{if(run!==epoch||current!==video)return;capture();if(wanted&&!record.done&&!video.ended&&!reloading&&!inFlight)status='blocked';};
+  video.onpause=()=>{if(run!==epoch||current!==video)return;capture();if(wanted&&!record.done&&!video.ended&&!reloading&&!inFlight)status=video.error?'error':'blocked';};
   video.onended=()=>{if(run!==epoch||current!==video)return;finish();};
   video.onerror=()=>{if(run!==epoch||current!==video)return;capture();status='error';inFlight=false;if(retries===0){clearTimeout(retryTimer);retryTimer=setTimeout(()=>{if(run===epoch&&wanted&&!root.document.hidden)reload();},600);}};
   pendingSeek=(record.position||0)>0;status='loading';lastAt=record.position||0;lastProgress=clock();
@@ -189,6 +208,12 @@ root.createStageNineDialogue=function(api){
   const prepared=part==='jump'?warmJump:null;
   close();record=saved;
   if(!record)return;
+  if(cornerClip){
+   record.duration=cornerClip.duration;
+   record.position=Math.max(0,Math.min(record.duration,finite(record.position)));
+   record.done=!!record.done;record.started=!!record.started;ensure();
+   return;
+  }
   jumpClip=part==='jump';
   if(jumpClip){
    record.position=Math.max(0,Math.min(JUMP_DURATION,finite(record.position)));
@@ -227,16 +252,8 @@ root.createStageNineDialogue=function(api){
   if(resuming||status==='loading')play();
  }
  function gesture(){if(!record||record.done||!wanted||root.document?.hidden)return;if(status==='error'||status==='stalled')reload();else play();}
- function canvasMetrics(){
-  const canvas=ctx?.canvas,rect=canvas?.getBoundingClientRect?.();
-  if(!rect?.width||!rect?.height)return {sx:1,sy:1,left:0,top:0};
-  let sx=rect.width/W,sy=rect.height/H,left=rect.left,top=rect.top;
-  const fit=root.getComputedStyle?.(canvas)?.objectFit;
-  if(fit!=='fill'){const scale=Math.min(sx,sy);left+=(rect.width-W*scale)/2;top+=(rect.height-H*scale)/2;sx=sy=scale;}
-  return {sx,sy,left,top};
- }
  function layout(){
-  const metrics=canvasMetrics(),hp=root.document?.querySelector?.('#player-hud')?.getBoundingClientRect?.();
+  const metrics=canvasMetrics(ctx,W,H),hp=root.document?.querySelector?.('#player-hud')?.getBoundingClientRect?.();
   // Match the 1/3-size preview, compensating for stretched landscape canvases.
   const w=192,h=327.25/3*metrics.sx/metrics.sy;
   let x=284;const y=129.5;
@@ -258,15 +275,15 @@ root.createStageNineDialogue=function(api){
  // Both conversations use the same corner crop and mobile HUD clearance.
  function showingGaw(){
   if(!record||record.done)return false;
-  if(jumpClip)return wanted;
+  if(jumpClip||cornerClip)return wanted;
   const t=record.position;
   return (t>=KAI_INTRO&&t<BUBBLE_START)||t>=GAW_START;
  }
  function drawGaw(){
   // Restore the 8:5 artwork inside the shared 16:9 video. The approved
   // 432x270 corner on a 1280-wide screen scales with the battlefield.
-  const m=canvasMetrics(),w=W*432/1280,h=w*(5/8)*m.sx/m.sy,x=W-w;
-  bounds={...m,x,y:0,w,h,shape:'triangle'};
+  bounds=cornerBounds(ctx,W,H);
+  const {x,w,h}=bounds;
   ctx.save();ctx.resetTransform?.();
   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(W,0);ctx.lineTo(W,h);ctx.closePath();ctx.clip();
   if(jumpSheet){
@@ -285,7 +302,7 @@ root.createStageNineDialogue=function(api){
  function draw(anchor){
   if(!record||record.done||!ctx)return;
   if(showingGaw()){drawGaw();return;}
-  if(jumpClip){bounds=null;return;}
+  if(jumpClip||cornerClip){bounds=null;return;}
   if(record.position<BUBBLE_START||pendingSeek){
    bounds=null;
    if(status==='blocked'||status==='error'||status==='stalled'){
@@ -313,6 +330,7 @@ root.createStageNineDialogue=function(api){
   ctx.restore();
  }
  return {bind,close,pause,sync,gesture,draw,showingGaw,prepareJump,
+  get unavailable(){return retries>=2&&(status==='error'||status==='stalled');},
   get audible(){return !!(wanted&&!muted&&video&&!video.paused&&!video.ended&&record&&!record.done);},
   snapshot:()=>({status,wanted,audible:!!(wanted&&!muted&&video&&!video.paused&&!video.ended),position:record?.position||0,duration:record?.duration||DURATION,done:!!record?.done,bounds:bounds?{...bounds}:null})};
 };
