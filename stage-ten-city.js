@@ -46,7 +46,7 @@ function district(state,n,origin,chase=false){
    const maxHp=[16,22,30,40][(v>>>11)&3];
    const b={id:n*32+i,[field]:x,art:passage?[0,3,9][pick(0,2)]:pick(0,9),
     flip:rnd()<.5,w,h,base,hp:maxHp,maxHp,flash:0,passage};
-   if(!chase)b.ambush=!passage&&x>85&&rnd()<.34;
+   if(!chase)b.ambush=!passage&&x>85&&rnd()<.30;
    out.push(b);neighbors.push(b);
    break;
   }

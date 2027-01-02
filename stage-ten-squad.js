@@ -112,12 +112,14 @@ root.createTenSquad=function(api){
  function wave(q,street){
   const n=q.wave++,kind=FORMATIONS[n];
   if(kind==='cover'||api.enemies().filter(valid).length>=9)return;
-  const count=n===FORMATIONS.length-1?2:3;
+  // Thin the three non-supply patrols. Keep both pincers and all capsule carriers.
+  const supply=n%3!==2;
+  const count=!supply||n===FORMATIONS.length-1?2:3;
   for(let i=0;i<count;i++){
    const flank=kind==='pincer'&&i===2;
    const x=n===0?[484,855,1110][i]:flank?-57:W+54+115*i;
    const y=street+(flank?70:[0,82,25][i]);
-   const e=add(q,flank?'flank':kind,x,y,i,i===count-1&&n%3!==2);
+   const e=add(q,flank?'flank':kind,x,y,i,i===count-1&&supply);
    e.street=street;
    e.speed=[105,146,185][(n+i)%3];
    if(flank)e.facing=1;
@@ -493,20 +495,36 @@ root.createTenSquad=function(api){
    if(e.aware&&!e.reveal&&!e.swings&&e.age>=e.entry&&!e.recover&&dist(e,p)<e.size*.31+11&&!api.meleeSafe?.(e))api.hit(18,1,e);
   }
  }
- function filterDamage(e,damage){
+ function withdraw(q,e){
+  if(q.depart)return;
+  q.depart={x:e.x,y:e.y};
+  for(const o of api.enemies())if(o.stage10Kind)o.retreated=true;
+  q.warning=false;q.barrage=null;q.shots=[];q.blasts=[];
+ }
+ function checkRetreat(q){
+  // Earlier saves may already be below the new threshold.
+  if(!q.charIn||q.depart)return;
+  const e=api.enemies().find(o=>o.red&&valid(o));
+  if(e&&e.hp<=(e.max||COMMANDER_HP)/3)withdraw(q,e);
+ }
+ function filterDamage(q,e,damage){
   if(!valid(e)||e.x>W+20||e.reveal>.29||!(damage>0))return 0;
   e.hit=FLASH;
+  if(e.red){
+   const threshold=(e.max||COMMANDER_HP)/3;
+   if(e.hp-damage<=threshold+epsilon){
+    // The commander escapes alive even if a heavy shot crosses the limit.
+    e.hp=Math.min(e.hp,threshold);
+    withdraw(q,e);
+    return 0;
+   }
+  }
   return e.red?damage:1;
  }
  function killed(q,e){
   if(!e.stage10Kind||e.retreated||q.depart)return;
+  if(e.red){withdraw(q,e);return;}
   e.retreated=true;
-  if(e.red){
-   q.depart={x:e.x,y:e.y};
-   for(const o of api.enemies())if(o.stage10Kind)o.retreated=true;
-   q.warning=false;q.barrage=null;q.shots=[];q.blasts=[];
-   return;
-  }
   api.explode(e.x,e.y,'#ffb262',26,'zaku');
   if(e.guard)return;
   q.kills++;api.score(100);
@@ -672,6 +690,6 @@ root.createTenSquad=function(api){
   }
   g.restore();
  }
- return {initial,begin,update,draw,drawHud,killed,filterDamage,blocks,runner,reportShot,sheltered,join:JOIN};
+ return {initial,begin,update,draw,drawHud,killed,filterDamage,checkRetreat,blocks,runner,reportShot,sheltered,join:JOIN};
 };
 })(window);

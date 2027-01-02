@@ -758,7 +758,7 @@ function trialCard(){
 function playEpisodeClip(kind,episode,mobile){
  const opening=kind==='opening',title=kind==='title',label=opening?'ナレーション':title?'タイトルコール':'予告',subject='第'+episode+'話';
  const file=opening?(mobile?'opening-mobile-01':'opening-01'):kind+'-'+String(episode).padStart(2,'0');
- const source='game-assets/video/'+file+'.mp4?v=483';
+ const source='game-assets/video/'+file+'.mp4?v=484';
  const panel=document.createElement('section');panel.id='episode-preview';panel.setAttribute('aria-label',subject+' '+(opening?'冒頭ナレーション':title?label:'次回予告'));
  panel.innerHTML='<video preload="none" playsinline webkit-playsinline disablepictureinpicture></video>'+
   '<span role="status" hidden></span><button type="button" id="preview-resume" hidden>タップして'+label+'を再生</button><button type="button" id="preview-skip">スキップ ▶▶</button>';

@@ -18,7 +18,7 @@ root.createStageTen=function(api){
  let s,radio,waiting=0,retry=0;
  function prepareRadio(){
   if(!root.GameSound)return;
-  radio??=root.GameSound.createVoice('game-assets/audio/stage10-discovery.wav?v=483',{clean:true,end:DISCOVERY});
+  radio??=root.GameSound.createVoice('game-assets/audio/stage10-discovery.wav?v=484',{clean:true,end:DISCOVERY});
   root.GameSound.preload(radio)?.catch?.(()=>{});
  }
  function pauseRadio(){
@@ -29,7 +29,7 @@ root.createStageTen=function(api){
   api.clearFront();api.clearFlightEffects();api.resetTrail();api.clearInput();controls.release();
   s.q.warning=false;s.q.barrage=null;s.q.shots=[];s.q.blasts=[];
   s.q.depart??={x:675,y:404};
-  // Cut to a side view of the street where the commander was defeated.
+  // Cut to a side view of the street where the commander broke off combat.
   // Frame only the foreground foundations at the new camera angle.
   const offset=Math.max(0,396-s.q.depart.y);
   s.q.buildings=s.q.buildings.filter(b=>b.base+offset>503&&b.base+offset<684&&b.x<W+135);
@@ -225,7 +225,10 @@ root.createStageTen=function(api){
  function update(dt){
   if(s.done)return;
   const before=s.t,p=api.player();
-  if(s.phase==='zaku'&&s.q.depart&&!p.dying){beginDiscovery();return;}
+  if(s.phase==='zaku'&&!p.dying){
+   squad.checkRetreat(s.q);
+   if(s.q.depart){beginDiscovery();return;}
+  }
   s.t+=dt;s.age+=dt;
   s.flash=Math.max(0,s.flash-dt);s.missFlash=Math.max(0,(s.missFlash||0)-dt);
   if(s.reentry){s.reentry=false;p.inv=1;}
@@ -328,7 +331,7 @@ root.createStageTen=function(api){
    if(s.phase==='zaku'){ctx.save();ctx.translate(0,s.f.camera);}
   },
   drawOverlay(){if(s.phase==='zaku')ctx.restore();art.overlay(s);},
-  filterDamage:(e,d)=>s.phase==='zaku'&&!squad.sheltered(s.q,e)?squad.filterDamage(e,d):0,
+  filterDamage:(e,d)=>s.phase==='zaku'&&!squad.sheltered(s.q,e)?squad.filterDamage(s.q,e,d):0,
   get inCover(){return inCover();},
   get facing(){return s.f.facing||1;},
   onKilled(e){squad.killed(s.q,e);return true;},
