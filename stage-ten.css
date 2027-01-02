@@ -1,0 +1,67 @@
+#overlay:has(#ten-tests) #loading:empty{display:none}
+#ten-tests{display:flex;justify-content:center;flex-wrap:wrap;margin:16px 8px 0;gap:6px}
+#ten-tests a{font-size:13px;font-weight:bold;line-height:1.2;white-space:nowrap;color:#dcedff;background:#061222d9;border:1px solid #536886;border-radius:6px;text-decoration:none;padding:9px 12px;touch-action:manipulation}
+#ten-tests a[aria-current],#ten-tests a:hover,#ten-tests a:focus-visible{background:#083847;color:#a3f8ff;border-color:#66e6ff}
+@media(max-height:480px),(max-width:900px){
+ #ten-tests{margin-top:10px;gap:4px}
+ #ten-tests a{font-size:11px;padding:8px 9px}
+}
+@media(max-height:330px),(orientation:portrait) and (max-width:600px){
+ .screen #overlay:has(#ten-tests) #title{font-size:22px;margin:4px}
+ .screen #overlay:has(#ten-tests) #eyebrow,.screen #overlay:has(#ten-tests) #loading{display:none}
+ #ten-tests a{padding:5px}
+}
+/* Use the same screen, status and equipment as the other episodes. */
+body.ten-playing #developer-bar{display:none!important}
+body:not(.ten-playing):not(:has(#ten-tests)) .ten-fire-help,
+:is(body.ten-playing,body:has(#ten-tests)) .normal-fire-help{display:none}
+.screen:has(#ten-tests) #overlay .hint{display:none}
+.screen:has(#ten-tests) #overlay #message{max-width:92%;text-shadow:0 1px 5px #02071b;color:#e1edff}
+.screen:has(#ten-tests) #overlay{background:linear-gradient(92deg,#020b1ad6,#030d21ab,#0308188f)}
+.screen:has(#ten-tests) #overlay #eyebrow{letter-spacing:.12em}
+body:not(.ten-playing) .screen:has(#ten-tests) :is(.mobile-actions,#player-hud){visibility:hidden}
+.ten-playing:not(.ten-pilot) :is(.topline,.progress,.mobile-actions,#player-hud){visibility:hidden;pointer-events:none}
+.ten-playing:not(.ten-equip) .powerbar{visibility:hidden;pointer-events:none}
+.ten-pilot:not(.ten-equip) .mobile-actions>div:not(.burner-control){display:none!important}
+.ten-playing:not(.ten-pilot) #game{object-fit:contain}
+body.ten-playing.ten-report #save-game{top:max(6px,env(safe-area-inset-top));right:calc(50% - 26px)}
+@media(min-width:901px) and (pointer:fine) and (max-height:940px){
+ /* A short desktop window must still show the ordinary bar below the canvas. */
+ :is(body.ten-playing,body:has(#ten-tests)) main{padding-top:8px}
+ :is(body.ten-playing,body:has(#ten-tests)) main>header{margin-bottom:8px}
+ :is(body.ten-playing,body:has(#ten-tests)) .game-frame:not(:fullscreen) .screen{
+  width:100%;max-height:max(200px,calc(100dvh - 203px));aspect-ratio:16/9
+ }
+ body.ten-playing:not(.ten-report) #save-game{top:24px}
+}
+@media(orientation:landscape) and (max-width:900px),(orientation:landscape) and (any-pointer:coarse){
+ .ten-playing.developer-active:not(.ten-report) #save-game{top:max(5px,env(safe-area-inset-top));right:calc(101px + env(safe-area-inset-right))}
+}
+@media(orientation:portrait) and (max-width:900px){
+ .ten-pilot .powerbar{width:100%}
+}
+#ten-actions[hidden],#ten-actions button[hidden]{display:none!important}
+#ten-actions{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:6;pointer-events:none}
+#ten-actions button{
+ pointer-events:auto;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ color:#c4f3ff;font:700 13px/1.2 "Yu Gothic UI",Meiryo,sans-serif;
+ border:1px solid #8ed7e777;background:#162d43d9;border-radius:6px;min-height:40px;padding:6px 14px
+}
+#ten-actions button[data-ten=signal]{background:#632e1cde;color:#ffecd9;border-color:#ffb57e}
+#ten-actions button:active,#ten-actions.lifting button{background:#428395;filter:brightness(1.3)}
+#ten-actions b{font:700 20px/1 monospace}
+#ten-actions span,#ten-actions kbd{margin-left:7px}
+#ten-actions.cinema button{color:#eafaffce;background:#021021b0}
+@media(max-width:900px),(any-pointer:coarse){
+ #ten-actions:not(.cinema) button{
+  width:58px;height:58px;position:relative;padding:0;border-radius:50%;display:grid;place-items:center;
+  margin-bottom:16px
+ }
+ #ten-actions button[data-ten=signal]{margin-right:68px}
+ #ten-actions:not(.cinema) span{position:absolute;top:calc(100% + 4px);color:#fff;margin:0;white-space:nowrap;font:11px "Yu Gothic",sans-serif;text-shadow:0 1px 3px #00122c,0 0 4px #00122c}
+ #ten-actions kbd{display:none}
+}
+@media(max-width:600px){
+ #ten-actions:not(.cinema) button{width:48px;height:48px}
+ #ten-actions button[data-ten=signal]{margin-right:58px}
+}

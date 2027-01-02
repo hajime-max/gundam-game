@@ -2,10 +2,10 @@
 'use strict';
 // The back of the bowl, the sliding roof and the near stands are separate
 // depth planes. The carrier passes between them, below the front parapet.
-root.createTenDome=function({ctx,images,sprite}){
+root.createTenDome=function({ctx,images,sprite,blackout=false}){
  const pi=Math.PI, X=600, Y=485, radius=301, depth=53;
  const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
- const left=228,top=316,width=744,height=355;
+ const left=228,top=blackout?222:316,width=744,height=671-top;
  let g=ctx,back,roof,front;
  function plate(paint){
   const c=document.createElement('canvas');
@@ -89,7 +89,7 @@ root.createTenDome=function({ctx,images,sprite}){
    }
   }
   rect(281,630,638,4,'#151e36');rect(278,633,644,3,'#04091c');
-  for(const side of [-1,1])mast(X+side*242,372,side,false);
+  if(!blackout)for(const side of [-1,1])mast(X+side*242,372,side,false);
   oval(X,Y,317,62,'#060c21');
   edge(arc(Y,315,61,pi,2*pi),'#608acd',4);
   edge(arc(Y+3,313,61,pi,2*pi),'#25365d',3);
@@ -207,7 +207,7 @@ root.createTenDome=function({ctx,images,sprite}){
   edge(arc(Y+17,322,56),'#050f25',4);
   edge(arc(Y,324,55),'#263c63',6);
   edge(arc(Y-3,323,55),'#96b7df',2);
-  for(const side of [-1,1])mast(X+side*307,446,side,true);
+  if(!blackout)for(const side of [-1,1])mast(X+side*307,446,side,true);
   // Main entrance and broad steps at street level.
   poly([[533,626],[667,626],[692,644],[508,644]],'#0b1429');
   for(let i=0;i<6;i++)rect(531-i*3,627+i*3,138+i*6,1,'#394b6f');
@@ -313,7 +313,107 @@ root.createTenDome=function({ctx,images,sprite}){
    rect(x-2,y-1,4,2,active?'#ffe795':'#7193c1');
   }
  }
- return function draw(t,launchSeconds=null){
+ // The roof of the abandoned stadium is continuous over the ship. The breach
+ // is in the near face, through the shell and down to the stands.
+ const breach=[[359,511],[377,468],[375,455],[394,439],[399,416],[418,410],
+  [425,393],[452,382],[457,367],[476,364],[490,353],[522,348],[549,326],
+  [564,329],[584,319],[613,321],[627,314],[654,318],[669,328],[682,329],
+  [699,345],[695,357],[719,362],[727,374],[742,377],[755,399],[764,399],
+  [763,418],[782,430],[790,451],[799,457],[794,465],[809,479],[822,508],
+  [761,518],[729,511],[705,522],[664,519],[626,533],[559,528],[522,521],
+  [500,525],[463,513],[437,519],[412,510]];
+ function wreck(){
+  const outline=[...arc(Y,318,215,pi,2*pi),...arc(Y,318,56,0,pi)];
+  poly(outline,gradient(266,542,['#647fa0','#38587b','#234565','#192e4d','#0c192e']));
+  g.save();trace(outline);g.closePath();g.clip();
+  // Concentric bands and radial seams wrap all the way around the crown.
+  for(let i=-10;i<=10;i++){
+   const p=[],q=[];
+   for(let k=0;k<=24;k++){
+    const f=k/24,a=i*.143,u=Math.sin(a),r=Math.sin(f*pi*.5);
+    p.push([600+319*r*u,486-216*Math.cos(f*pi*.5)+56*r*Math.cos(a)]);
+    q.push([600+319*r*Math.sin(a+.143),486-216*Math.cos(f*pi*.5)+56*r*Math.cos(a+.143)]);
+   }
+   poly([...p,...q.reverse()],i<0?'rgba(2,11,32,'+(-i*.047)+')':'rgba(148,198,240,'+(.09+.09*Math.sin(i*.55))+')');
+   edge(p,'#0d2341',2.3);edge(p.map(([x,y])=>[x+1.6,y]),'#a3cce645',1);
+  }
+  for(let n=1;n<=9;n++){
+   const a=n*pi/18,curve=arc(486-216*Math.cos(a),319*Math.sin(a),56*Math.sin(a));
+   edge(curve,'#101f36',2);edge(curve.map(([x,y])=>[x,y+2]),'#8ab2d359',1);
+  }
+  for(const [x,y] of [[358,410],[397,371],[719,323],[768,358],[815,408],[832,439],[500,313]]){
+   for(let j=0;j<6;j++)edge([[x+j*4,y+j*.66],[x+4+j*4,y+10+j*.66]],'#112844',2);
+  }
+  edge(arc(Y,318,215,pi,2*pi),'#98c8df',5);
+  edge(arc(Y,315,211,pi,2*pi),'#4d7794',2);
+  g.restore();
+  poly([[571,273],[580,266],[595,265],[601,252],[605,265],[621,266],[628,273]],'#19334b');
+  edge([[598,265],[601,252],[603,265],[621,266]],'#a1c5d7',1.6);
+  // Broken concrete and bent metal ribs. No powered fixtures remain.
+  g.lineJoin='bevel';
+  edge(breach,'#132638',13);edge(breach,'#7898a7',6);
+  poly(breach,gradient(313,533,['#020714','#040a18','#091629','#162a43','#071326']));
+  g.save();trace(breach);g.closePath();g.clip();
+  for(let i=0;i<14;i++){
+   const part=arc(485+i*6,262,53,pi,2*pi);
+   edge(part,i%4?'#152941':'#213650',i%4?2:3);
+  }
+  for(let i=0;i<12;i++){
+   const x=380+39*i,y=453-25*Math.sin(pi*i/11);
+   edge([[x,y],[x+(x-X)*.09,y+85]],'#040c19',4);
+  }
+  for(const [x,y] of [[458,404],[697,393],[750,417]]){
+   edge([[x,y],[x-4,y+41]],'#040c16',3);
+   for(let i=0;i<12;i++)rect(x-11+i%6*4,y+Math.floor(i/6)*4,3,3,'#1e3046');
+  }
+  g.restore();
+  for(const [i,[x,y]] of breach.entries()){
+   const [xx,yy]=breach[(i+1)%breach.length],s=i%4;
+   const dx=x<X?6:-7,dy=y>490?-10:8;
+   poly([[x,y],[xx,yy],[xx+dx,yy+dy+s],[x+dx,y+dy]],s===1?'#192331':'#0e1c2e');
+   if(s>0)edge([[x,y],[xx,yy]],x>600?'#9dbbcb':'#55728c',1+s*.45);
+   if(i%5===2)edge([[x,y],[x+dx*1.8,y+dy],[x+dx*2.2,y+dy*2.7]],'#455d72',2);
+  }
+  for(const points of [
+   [[489,353],[481,341],[467,343],[460,334],[451,334]],
+   [[699,345],[713,336],[719,339],[741,328]],
+   [[755,399],[787,380],[792,386],[799,370],[827,371]],
+   [[375,455],[349,441],[346,450],[327,450]],
+   [[613,321],[611,308],[624,296],[620,287]]
+  ])edge(points,'#0b192c',2.7);
+ }
+ function darken(canvas){
+  const c=canvas.getContext('2d'),pic=c.getImageData(0,0,width,height),p=pic.data;
+  for(let i=0;i<p.length;i+=4){
+   if(!p[i+3])continue;
+   const l=Math.min(p[i+2]*.85,p[i+1]*1.29,115);
+   p[i]=l*.32;p[i+1]=l*.58;p[i+2]=l;
+  }
+  c.putImageData(pic,0,0);return canvas;
+ }
+ function conceal(t,occupied,focus){
+  if(!front){back=darken(plate(rear));roof=plate(wreck);front=darken(plate(facade));}
+  ctx.save();
+  ctx.drawImage(back,left,top);ctx.drawImage(roof,left,top);
+  if(occupied){
+   // Approach in front of the roof and recede through the hole. The forward
+   // end of the hull is occluded by the left edge once the ship is inside.
+   const arrive=ease(t/4.3),inside=ease((t-4.3)/2.5);
+   const x=231+354*arrive-120*inside,y=169+257*arrive+31*inside,w=432-159*arrive-39*inside;
+   ctx.save();
+   if(t>=4.3){trace(breach);ctx.closePath();ctx.clip();}
+   liftJets(x,y,w,t,.56*ease(t/1.9)*(1-ease((t-3.2)/1.6)));
+   sprite(images.whiteBase?'whiteBase':'stage7_ship',x,y,w,ctx.globalAlpha);
+   if(inside>0){
+    ctx.globalAlpha*=inside*(.69-.56*focus);
+    rect(335,305,505,247,'#020c1c');
+   }
+   ctx.restore();
+  }
+  ctx.drawImage(front,left,top);ctx.restore();
+ }
+ return function draw(t,launchSeconds=null,focus=0){
+  if(blackout){conceal(t,launchSeconds!==false,focus);return;}
   if(!front){back=plate(rear);roof=plate(shell);front=plate(facade);}
   const sortie=Number.isFinite(launchSeconds);
   ctx.save();ctx.imageSmoothingEnabled=false;

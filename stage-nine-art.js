@@ -572,7 +572,7 @@ root.createNineArt=function(api){
   if(s.phase==='counter')flightHUD(s);
   ctx.restore();
  }
- return {suitHeight:SUIT,carrierPose,drawBackdrop,drawEnemy,drawPlayer,drawArtillery:artillery,drawOverlay,
+ return {suitHeight:SUIT,carrierPose,jumpMeter,panel,label,progress,communication,drawBackdrop,drawEnemy,drawPlayer,drawArtillery:artillery,drawOverlay,
   muzzleOffsets:tank=>root.GroundSupportArt.muzzles(tank?'tankFire':'kaiFire',SUIT)};
 };
 })(window);
